@@ -82,6 +82,12 @@ public final class CombatRecorder {
         }
     }
 
+    @SubscribeEvent
+    public static void onBlock(net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || !e.getBlocked() || !recording(p)) return;
+        profile(p).blocks++;
+    }
+
     // ---------- movement during fights ----------
 
     @SubscribeEvent
@@ -216,7 +222,7 @@ public final class CombatRecorder {
         public double sumHitDistance;
         public int combatSamples, standSamples, strafeSamples, retreatSamples, advanceSamples, jumpSamples;
         public double sumCombatDistance, sumRetreatHealth;
-        public int heals;
+        public int heals, blocks;
         public double sumHealHealth;
         public final Map<String, SkillUse> skills = new HashMap<>();
         /** Races since the player's last prestige/reset (evolutions stay in the same line). */
@@ -273,6 +279,7 @@ public final class CombatRecorder {
         public double retreatShare() { return combatSamples == 0 ? 0.1 : retreatSamples / (double) combatSamples; }
         public double retreatHealth() { return retreatSamples == 0 ? 0.25 : sumRetreatHealth / retreatSamples; }
         public double jumpShare() { return combatSamples == 0 ? 0.1 : jumpSamples / (double) combatSamples; }
+        public double blockShare() { return blocks + timesHit == 0 ? 0.1 : blocks / (double) (blocks + timesHit); }
         public double healHealth() { return heals == 0 ? 0.3 : sumHealHealth / heals; }
 
         public CompoundTag save() {
@@ -283,6 +290,7 @@ public final class CombatRecorder {
             t.putDouble("cd", sumCombatDistance);
             t.putDouble("rh", sumRetreatHealth);
             t.putDouble("hh", sumHealHealth);
+            t.putInt("blk", blocks);
             CompoundTag sk = new CompoundTag();
             skills.forEach((id, s) -> {
                 CompoundTag x = new CompoundTag();
@@ -316,6 +324,7 @@ public final class CombatRecorder {
             f.sumCombatDistance = t.getDouble("cd");
             f.sumRetreatHealth = t.getDouble("rh");
             f.sumHealHealth = t.getDouble("hh");
+            f.blocks = t.getInt("blk");
             CompoundTag sk = t.getCompound("skills");
             for (String id : sk.getAllKeys()) {
                 CompoundTag x = sk.getCompound(id);

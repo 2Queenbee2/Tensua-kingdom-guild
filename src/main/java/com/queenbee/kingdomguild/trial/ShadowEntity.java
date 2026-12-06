@@ -33,6 +33,7 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
@@ -59,8 +60,7 @@ public class ShadowEntity extends Monster {
     final List<String> skills = new ArrayList<>();
     final List<Integer> modes = new ArrayList<>();
     final List<Long> nextUse = new ArrayList<>();
-    int heals;
-    ItemStack healItem = ItemStack.EMPTY;
+    ItemStack melee = ItemStack.EMPTY, bow = ItemStack.EMPTY, shield = ItemStack.EMPTY;
     UUID challenger;
     private boolean topUp = true;
 
@@ -122,7 +122,21 @@ public class ShadowEntity extends Monster {
             }
         }
         // gear as it is right now
-        for (EquipmentSlot slot : EquipmentSlot.values()) s.setItemSlot(slot, p.getItemBySlot(slot).copy());
+        // armour as worn; weapons are the strongest sword, bow and shield anywhere in their inventory.
+        // never apples, potions, totems or anything else in the hands: that's the challenger's edge
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET})
+            s.setItemSlot(slot, p.getItemBySlot(slot).copy());
+        List<ItemStack> all = new ArrayList<>(p.getInventory().items);
+        all.add(p.getOffhandItem());
+        for (ItemStack st : all) {
+            if (st.isEmpty() || banned(st)) continue;
+            if (st.getItem() instanceof BowItem || st.getItem() instanceof CrossbowItem) { if (score(st) > score(s.bow)) s.bow = st.copyWithCount(1); }
+            else if (st.getItem() instanceof ShieldItem) { if (score(st) > score(s.shield)) s.shield = st.copyWithCount(1); }
+            else if (meleeDamage(st) > 1.0 && (s.melee.isEmpty() || meleeDamage(st) + score(st) * 0.01 > meleeDamage(s.melee) + score(s.melee) * 0.01)) s.melee = st.copyWithCount(1);
+        }
+        boolean startRanged = s.style.rangedShare() >= 0.4 && !s.bow.isEmpty() || s.melee.isEmpty();
+        s.setItemSlot(EquipmentSlot.MAINHAND, (startRanged ? s.bow : s.melee).copy());
+        s.setItemSlot(EquipmentSlot.OFFHAND, s.shield.copy());
         // energy pool and current race (Tensura / ManasCore), so its skills can be cast the same way
         ShadowSkills.copyStorage("io.github.manasmods.tensura.storage.ep.ExistenceStorage", p, s);
         ShadowSkills.copyStorage("io.github.manasmods.manascore.race.impl.RaceStorage", p, s);
@@ -138,22 +152,38 @@ public class ShadowEntity extends Monster {
         // the player's healing skills, always (not one of the 3), but kept at base mastery and switched on
         List<String> healing = ShadowSkills.teach(s, ShadowSkills.healing(p));
         for (String id : healing) ShadowSkills.toggleOn(s, id);
-        // plus up to 3 healing items, only if the player is carrying some
-        for (ItemStack st : p.getInventory().items) {
-            if (st.is(Items.ENCHANTED_GOLDEN_APPLE) || st.is(Items.GOLDEN_APPLE) || isHealPotion(st)) {
-                if (s.healItem.isEmpty()) s.healItem = st.copyWithCount(1);
-                s.heals = Math.min(3, s.heals + st.getCount());
-            }
-        }
         s.setHealth(s.getMaxHealth());
         KingdomGuild.LOG.info("Shadow of {} uses {}; heals with {}", p.getGameProfile().getName(),
                 learned.isEmpty() ? "no skills" : String.join(", ", learned), healing.isEmpty() ? "no skills" : String.join(", ", healing) + " (base)");
         return s;
     }
 
-    private static boolean isHealPotion(ItemStack st) {
-        PotionContents c = st.get(DataComponents.POTION_CONTENTS);
-        return c != null && (c.is(Potions.HEALING) || c.is(Potions.STRONG_HEALING) || c.is(Potions.REGENERATION) || c.is(Potions.STRONG_REGENERATION));
+    /** Things the Shadow never gets, even in the player's hands: totems, food, potions and other consumables. */
+    private static boolean banned(ItemStack st) {
+        return st.is(Items.TOTEM_OF_UNDYING) || st.has(DataComponents.FOOD) || st.has(DataComponents.POTION_CONTENTS)
+                || st.getUseAnimation() == net.minecraft.world.item.UseAnim.EAT || st.getUseAnimation() == net.minecraft.world.item.UseAnim.DRINK;
+    }
+
+    /** Main-hand attack damage the item gives. */
+    static double meleeDamage(ItemStack st) {
+        double[] d = {0};
+        st.getAttributeModifiers().forEach(EquipmentSlot.MAINHAND, (attr, mod) -> {
+            if (attr.is(Attributes.ATTACK_DAMAGE) && mod.operation() == AttributeModifier.Operation.ADD_VALUE) d[0] += mod.amount();
+        });
+        if (d[0] == 0) {   // items that keep their stats in the old default place
+            st.getItem().getDefaultAttributeModifiers(st).forEach(EquipmentSlot.MAINHAND, (attr, mod) -> {
+                if (attr.is(Attributes.ATTACK_DAMAGE) && mod.operation() == AttributeModifier.Operation.ADD_VALUE) d[0] += mod.amount();
+            });
+        }
+        return d[0] + score(st) * 0.5;
+    }
+
+    /** Rough "tier" for bows/shields and tie-breaks: total enchantment levels plus durability. */
+    static double score(ItemStack st) {
+        if (st.isEmpty()) return -1;
+        int ench = 0;
+        for (var e : st.getEnchantments().entrySet()) ench += e.getIntValue();
+        return ench + st.getMaxDamage() / 1000.0;
     }
 
     public List<String> skillIds() { return skills; }
@@ -195,24 +225,10 @@ public class ShadowEntity extends Monster {
         swing(InteractionHand.MAIN_HAND);
     }
 
-    void heal() {
-        heals--;
-        playSound(healItem.is(Items.POTION) ? SoundEvents.GENERIC_DRINK : SoundEvents.GENERIC_EAT, 1f, 1f);
-        if (healItem.is(Items.ENCHANTED_GOLDEN_APPLE)) {
-            addEffect(new MobEffectInstance(MobEffects.REGENERATION, 400, 1));
-            addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 2400, 3));
-        } else if (healItem.is(Items.GOLDEN_APPLE)) {
-            addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1));
-            addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 2400, 0));
-        } else {
-            heal(getMaxHealth() * 0.3f);
-        }
-    }
-
     /** The brain: keeps the challenger's usual distance, moves like them, uses its 3 skills when they would. */
     static class FightLikeThem extends Goal {
         private final ShadowEntity s;
-        private int attackCooldown, retreatTicks, strafeTicks, strafeDir = 1, healCooldown;
+        private int attackCooldown, retreatTicks, strafeTicks, strafeDir = 1, shieldTicks, switchCooldown;
         private String held; private int heldMode, heldTicks;
 
         FightLikeThem(ShadowEntity s) { this.s = s; setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP)); }
@@ -236,7 +252,8 @@ public class ShadowEntity extends Monster {
             double hp = s.getHealth() / s.getMaxHealth();
             s.getLookControl().setLookAt(t, 30f, 30f);
             if (attackCooldown > 0) attackCooldown--;
-            if (healCooldown > 0) healCooldown--;
+            if (switchCooldown > 0) switchCooldown--;
+            if (shieldTicks > 0 && --shieldTicks == 0) s.stopUsingItem();
 
             // a held skill keeps going until its time is up, like a held key
             if (held != null) {
@@ -246,8 +263,18 @@ public class ShadowEntity extends Monster {
                 return;
             }
 
-            // heal around the health the player usually heals at
-            if (s.heals > 0 && healCooldown == 0 && hp <= f.healHealth()) { s.heal(); healCooldown = 100; }
+            // swap between their best sword and best bow the way they do (far = bow if they shoot, close = sword)
+            if (switchCooldown == 0 && !s.bow.isEmpty() && !s.melee.isEmpty() && f.rangedShare() > 0.15) {
+                boolean wantBow = dist > 8 && f.rangedShare() >= 0.25;
+                boolean hasBow = s.holdsRanged();
+                if (wantBow != hasBow) { s.setItemSlot(EquipmentSlot.MAINHAND, (wantBow ? s.bow : s.melee).copy()); switchCooldown = 40; }
+            }
+            // raise the shield when hit at about the rate they block
+            if (!s.shield.isEmpty() && shieldTicks == 0 && !s.isUsingItem() && dist < 5 && attackCooldown > 4
+                    && s.getRandom().nextDouble() < f.blockShare() * 0.15) {
+                s.startUsingItem(InteractionHand.OFF_HAND);
+                shieldTicks = 10 + s.getRandom().nextInt(20);
+            }
 
             // skills: used at the range, health and pace the player used them
             long now = s.level().getGameTime();
@@ -282,7 +309,7 @@ public class ShadowEntity extends Monster {
             }
             if (hp <= f.retreatHealth() && s.getRandom().nextDouble() < f.retreatShare() * 0.2) { retreatTicks = 30 + s.getRandom().nextInt(30); return; }
 
-            boolean ranged = s.holdsRanged() && f.rangedShare() >= 0.4;
+            boolean ranged = s.holdsRanged() && (f.rangedShare() >= 0.25 || s.melee.isEmpty());
             double want = ranged ? Math.max(6, f.preferredDistance()) : Math.min(Math.max(1.5, f.preferredDistance()), 4);
 
             if (strafeTicks > 0) {
@@ -305,6 +332,7 @@ public class ShadowEntity extends Monster {
             double reach = s.getBbWidth() * 2 + t.getBbWidth() + 0.6;
             if (dist <= reach + 1.5 && s.onGround() && attackCooldown <= 4 && s.getRandom().nextDouble() < f.critShare() * 0.5) s.getJumpControl().jump();   // jump crits
             if (dist <= reach && attackCooldown == 0) {
+                if (s.isUsingItem()) { s.stopUsingItem(); shieldTicks = 0; }
                 s.swing(InteractionHand.MAIN_HAND);
                 s.doHurtTarget(t);
                 double speed = s.getAttributeValue(Attributes.ATTACK_SPEED);

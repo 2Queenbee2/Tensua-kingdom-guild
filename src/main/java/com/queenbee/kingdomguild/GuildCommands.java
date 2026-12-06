@@ -123,9 +123,9 @@ public final class GuildCommands {
             MutableComponent out = Component.literal("== Fight profile: " + p.getGameProfile().getName() + " ==").withStyle(ChatFormatting.GOLD)
                     .append(Component.literal(String.format(Locale.ROOT,
                             "\nHits %d (melee %d, ranged %d), crits %.0f%%, avg fighting distance %.1f blocks"
-                            + "\nStrafe %.0f%%, back off %.0f%% (around %.0f%% HP), jumps %.0f%%, heals at %.0f%% HP",
+                            + "\nStrafe %.0f%%, back off %.0f%% (around %.0f%% HP), jumps %.0f%%, blocks %.0f%% of hits",
                             f.hits, f.meleeHits, f.rangedHits, f.critShare() * 100, f.preferredDistance(),
-                            f.strafeShare() * 100, f.retreatShare() * 100, f.retreatHealth() * 100, f.jumpShare() * 100, f.healHealth() * 100)).withStyle(ChatFormatting.GRAY));
+                            f.strafeShare() * 100, f.retreatShare() * 100, f.retreatHealth() * 100, f.jumpShare() * 100, f.blockShare() * 100)).withStyle(ChatFormatting.GRAY));
             out.append(Component.literal("\nRace line: " + (f.raceLine.isEmpty() ? "-" : String.join(" > ", f.raceLine))).withStyle(ChatFormatting.GRAY));
             f.skills.entrySet().stream().filter(en -> f.inRaceLine(en.getValue())).sorted((a, b) -> b.getValue().combatUses - a.getValue().combatUses).limit(8).forEach(en ->
                     out.append(Component.literal(String.format(Locale.ROOT, "\n  %s: %d in fights, ~%.1f blocks, ~%.0f%% HP, every ~%.0fs",
