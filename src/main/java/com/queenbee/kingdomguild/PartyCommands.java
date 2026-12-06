@@ -137,7 +137,7 @@ public final class PartyCommands {
         if (party == null) { p.sendSystemMessage(red("You're not in a party.")); return; }
         if (!party.leader.equals(p.getUUID())) { p.sendSystemMessage(red("Only the party leader can disband the party.")); return; }
         PartyChest.emptyToLeader(p.server, party);
-        tellParty(p.server, party, Component.literal("The party was disbanded. Anything in the party chest went to the leader (collect it at a receptionist).").withStyle(ChatFormatting.YELLOW));
+        tellParty(p.server, party, Component.literal("The party was disbanded. Anything in the party chest went to the leader's bounty chest (/bounty chest).").withStyle(ChatFormatting.YELLOW));
         data.parties.remove(party.id);
         data.setDirty();
     }

@@ -78,10 +78,8 @@ public class ReceptionScreen extends Screen {
                 addRenderableWidget(Button.builder(Component.literal("Give up bounty"), b -> send(ReceptionActionPayload.ABANDON)).bounds(right, y, COL, 20).build());
                 y += 24;
             }
-            if (d.deliveries() > 0) {
-                addRenderableWidget(Button.builder(Component.literal("Collect deliveries (" + d.deliveries() + ")"), b -> send(ReceptionActionPayload.COLLECT)).bounds(right, y, COL, 20).build());
-                y += 24;
-            }
+            addRenderableWidget(Button.builder(Component.literal(d.deliveries() > 0 ? "Bounty chest (" + d.deliveries() + ")" : "Bounty chest"), b -> send(ReceptionActionPayload.COLLECT)).bounds(right, y, COL, 20).build());
+            y += 24;
             if (d.inParty() && d.partyLeader()) {
                 if (!d.partyRegisteredHere()) {
                     addRenderableWidget(Button.builder(Component.literal("Register party"), b -> { typingParty = true; init(); }).bounds(right, y, COL, 20).build());

@@ -140,8 +140,10 @@ public class BountyData extends SavedData {
 
     public final Map<UUID, Board> boards = new HashMap<>();
     public final Map<UUID, Bounty> bounties = new LinkedHashMap<>();
-    /** Items waiting for a player (gathered goods for posters, refunds). Collected at any receptionist. */
+    /** Overflow queue for full bounty chests; moves into the chest as space frees up. */
     public final Map<UUID, ListTag> deliveries = new HashMap<>();
+    /** Each player's bounty chest contents (/bounty chest). */
+    public final Map<UUID, ListTag> chests = new HashMap<>();
 
     public static BountyData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -194,10 +196,6 @@ public class BountyData extends SavedData {
         return l;
     }
 
-    public void addDelivery(UUID player, Tag stack) {
-        deliveries.computeIfAbsent(player, k -> new ListTag()).add(stack);
-        setDirty();
-    }
 
     public static BountyData load(CompoundTag tag, HolderLookup.Provider provider) {
         BountyData d = new BountyData();
@@ -213,6 +211,10 @@ public class BountyData extends SavedData {
         for (String k : dl.getAllKeys()) {
             try { d.deliveries.put(UUID.fromString(k), dl.getList(k, Tag.TAG_COMPOUND)); } catch (Exception ignored) {}
         }
+        CompoundTag ch = tag.getCompound("chests");
+        for (String k : ch.getAllKeys()) {
+            try { d.chests.put(UUID.fromString(k), ch.getList(k, Tag.TAG_COMPOUND)); } catch (Exception ignored) {}
+        }
         return d;
     }
 
@@ -227,6 +229,9 @@ public class BountyData extends SavedData {
         CompoundTag dl = new CompoundTag();
         deliveries.forEach((k, v) -> { if (!v.isEmpty()) dl.put(k.toString(), v); });
         tag.put("deliveries", dl);
+        CompoundTag ch = new CompoundTag();
+        chests.forEach((k, v) -> { if (!v.isEmpty()) ch.put(k.toString(), v); });
+        tag.put("chests", ch);
         return tag;
     }
 }

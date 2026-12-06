@@ -408,6 +408,10 @@ public final class GuildCommands {
         } else {
             Optional<GuildConfig.RankDef> def = GuildService.ranks().stream().filter(r -> r.trial && r.id.equalsIgnoreCase(rank)).findFirst();
             if (def.isEmpty()) { c.getSource().sendFailure(Component.literal("Unknown trial rank: " + rank)); return 0; }
+            if (GuildConfig.general.trialRanksRequireGodMode && !GuildService.isGod(p)) {
+                c.getSource().sendFailure(Component.literal(p.getGameProfile().getName() + " needs God Mode before taking the " + def.get().id + " trial."));
+                return 0;
+            }
             m.trialRank = def.get().id;
             p.sendSystemMessage(Component.literal("You passed the trial! Your guild rank is now ").withStyle(ChatFormatting.GOLD)
                     .append(Component.literal(def.get().id).withStyle(GuildService.color(def.get().color, ChatFormatting.RED), ChatFormatting.BOLD)));

@@ -23,12 +23,17 @@ public class KingdomGuild {
         modBus.addListener(KingdomGuild::creativeTabs);
 
         GuildConfig.load();
-        NeoForge.EVENT_BUS.addListener((ServerStartingEvent e) -> { GuildConfig.load(); PartyChest.clear(); });
-        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> PartyChest.clear());
+        NeoForge.EVENT_BUS.addListener((ServerStartingEvent e) -> { GuildConfig.load(); PartyChest.clear(); com.queenbee.kingdomguild.bounty.BountyChest.clear(); });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> { PartyChest.clear(); com.queenbee.kingdomguild.bounty.BountyChest.clear(); });
         NeoForge.EVENT_BUS.addListener(GuildCommands::register);
         NeoForge.EVENT_BUS.addListener(GuildPermissions::register);
         NeoForge.EVENT_BUS.addListener(PartyCommands::register);
         NeoForge.EVENT_BUS.addListener(BoardCommands::register);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent e) -> e.getDispatcher().register(
+                net.minecraft.commands.Commands.literal("bounty").then(net.minecraft.commands.Commands.literal("chest").executes(c -> {
+                    com.queenbee.kingdomguild.bounty.BountyChest.open(c.getSource().getPlayerOrException());
+                    return 1;
+                }))));
         NeoForge.EVENT_BUS.register(GuildEvents.class);
         NeoForge.EVENT_BUS.register(com.queenbee.kingdomguild.bounty.BountyEvents.class);
     }

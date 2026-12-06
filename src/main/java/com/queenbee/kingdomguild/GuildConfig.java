@@ -36,6 +36,9 @@ public final class GuildConfig {
         public int maxGuildsPerPlayer = 3;
         public int maxGuildsLedPerPlayer = 1;
         public int maxPartySize = 5;
+        public boolean trialRanksRequireGodMode = true;            // SS / SSS only for players with OWASkillLock God Mode
+        public String godModePermission = "owaskilllock.unlocked_godmode";
+        public String godModeTag = "owa_godmode";
         public String partyRewardMode = "chest"; // chest: rewards go into the party chest (/party chest); split: equal shares, rest to whoever hands in; submitter: all to whoever hands in
         public List<String> sponsorKingdomRanks = new ArrayList<>(List.of("KING", "LORD"));
         public boolean showGuildTag = true;

@@ -78,10 +78,9 @@ public final class PartyChest {
     /** Empties the chest into the leader's deliveries (used when the party disbands). */
     public static void emptyToLeader(MinecraftServer server, GuildData.Party party) {
         SimpleContainer c = container(server, party);
-        com.queenbee.kingdomguild.bounty.BountyData bd = com.queenbee.kingdomguild.bounty.BountyData.get(server);
         for (int i = 0; i < c.getContainerSize(); i++) {
             ItemStack s = c.getItem(i);
-            if (!s.isEmpty()) bd.addDelivery(party.leader, s.save(server.registryAccess()));
+            if (!s.isEmpty()) com.queenbee.kingdomguild.bounty.BountyChest.deliver(server, party.leader, s.save(server.registryAccess()));
             c.setItem(i, ItemStack.EMPTY);
         }
         OPEN.remove(party.id);

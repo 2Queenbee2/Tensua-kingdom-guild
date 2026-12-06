@@ -64,6 +64,23 @@ public final class GuildService {
         return f != null && f.isColor() ? f : fallback;
     }
 
+    /** God Mode from OWASkillLock: its permission node, or the "owa_godmode" tag the God Forge script mirrors it to. */
+    @SuppressWarnings("unchecked")
+    public static boolean isGod(ServerPlayer p) {
+        GuildConfig.General g = GuildConfig.general;
+        if (g.godModeTag != null && !g.godModeTag.isBlank() && p.getTags().contains(g.godModeTag)) return true;
+        if (g.godModePermission == null || g.godModePermission.isBlank()) return false;
+        try {
+            for (net.neoforged.neoforge.server.permission.nodes.PermissionNode<?> node : net.neoforged.neoforge.server.permission.PermissionAPI.getRegisteredNodes()) {
+                if (node.getNodeName().equals(g.godModePermission) && node.getType() == net.neoforged.neoforge.server.permission.nodes.PermissionTypes.BOOLEAN) {
+                    return Boolean.TRUE.equals(net.neoforged.neoforge.server.permission.PermissionAPI.getPermission(p,
+                            (net.neoforged.neoforge.server.permission.nodes.PermissionNode<Boolean>) node));
+                }
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
     // ---------- guild levels ----------
 
     public static GuildConfig.LevelDef level(GuildData.Guild g) {

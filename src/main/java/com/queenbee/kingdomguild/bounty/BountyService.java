@@ -519,19 +519,9 @@ public final class BountyService {
         if (!p.getInventory().add(s)) p.drop(s, false);
     }
 
-    public static int deliveryCount(ServerPlayer p) {
-        ListTag l = BountyData.get(p.server).deliveries.get(p.getUUID());
-        return l == null ? 0 : l.size();
-    }
+    public static int deliveryCount(ServerPlayer p) { return BountyChest.count(p.server, p.getUUID()); }
 
-    public static void collect(ServerPlayer p) {
-        BountyData data = BountyData.get(p.server);
-        ListTag l = data.deliveries.remove(p.getUUID());
-        if (l == null || l.isEmpty()) { p.sendSystemMessage(Component.literal("Nothing is waiting for you.").withStyle(ChatFormatting.GRAY)); return; }
-        data.setDirty();
-        giveStacks(p, l);
-        p.sendSystemMessage(green("You collected " + l.size() + " delivery stack(s)."));
-    }
+    public static void collect(ServerPlayer p) { BountyChest.open(p); }
 
     // ---------- tracking ----------
 
@@ -640,9 +630,9 @@ public final class BountyService {
 
     private static void deliver(MinecraftServer server, UUID player, Tag stack, String why) {
         if (player == null) return;
-        BountyData.get(server).addDelivery(player, stack);
+        BountyChest.deliver(server, player, stack);
         ServerPlayer online = server.getPlayerList().getPlayer(player);
-        if (online != null) online.sendSystemMessage(Component.literal("A delivery is waiting at any guild receptionist: " + why + ".").withStyle(ChatFormatting.GOLD));
+        if (online != null) online.sendSystemMessage(Component.literal("New items in your bounty chest (/bounty chest): " + why + ".").withStyle(ChatFormatting.GOLD));
     }
 
     private static void refundToPoster(MinecraftServer server, BountyData.Bounty b, String why) {
