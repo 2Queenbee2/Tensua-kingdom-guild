@@ -357,11 +357,22 @@ public final class GuildService {
         GuildData data = GuildData.get(p.server);
         GuildData.Member m = data.member(p.getUUID());
         Optional<KingdomsBridge.KingdomInfo> k = KingdomsBridge.of(p.getUUID());
-        boolean king = k.isPresent() && k.get().isKing(p.getUUID());
         boolean perm = GuildPermissions.has(p, GuildPermissions.CREATE);
-        boolean sponsored = m.sponsoredBy != null && (m.sponsorKingdom == null || (k.isPresent() && k.get().id().equals(m.sponsorKingdom)));
+        if (KingdomsBridge.available()) {
+            // guilds belong to kingdoms: the founder must be in one, whatever their permissions
+            if (k.isEmpty()) {
+                p.sendSystemMessage(Component.literal("You must be in a kingdom to found a guild.").withStyle(ChatFormatting.RED));
+                return null;
+            }
+        } else if (!perm) {
+            p.sendSystemMessage(Component.literal("You don't have permission to found a guild.").withStyle(ChatFormatting.RED));
+            return null;
+        }
+        boolean king = k.isPresent() && k.get().isKing(p.getUUID());
+        // a sponsorship only counts in the kingdom it was given for (admin sponsorships: the player's current kingdom)
+        boolean sponsored = m.sponsoredBy != null && k.isPresent() && (m.sponsorKingdom == null || k.get().id().equals(m.sponsorKingdom));
         if (!king && !perm && !sponsored) {
-            p.sendSystemMessage(Component.literal("Only a king can found a guild, or a member sponsored by their King or a Lord (/sponsor).").withStyle(ChatFormatting.RED));
+            p.sendSystemMessage(Component.literal("Only your kingdom's King can found a guild, or a member sponsored by their King or a Lord (/sponsor).").withStyle(ChatFormatting.RED));
             return null;
         }
         if (!perm && data.ledBy(p.getUUID()).size() >= GuildConfig.general.maxGuildsLedPerPlayer) {

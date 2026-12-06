@@ -34,7 +34,7 @@ Each rank can have its own card art: `assets/kingdom_guild/card_layouts/<rank>.j
 | `/guild` | Your license, rank and guilds |
 | `/guild card` | Open your Guild Card |
 | `/guild list` / `/guild info <guild>` | All guilds / one guild's details |
-| `/guild create <name>` | Kings, sponsored members, or `kingdom_guild.create` |
+| `/guild create <name>` | A kingdom's King, or a member sponsored by their King/Lord (must be in a kingdom) |
 | `/sponsor <player>` (also `/guild sponsor`) | King or Lord, for a member of their kingdom |
 | `/guild main <guild>` / `/guild leave <guild>` | Members |
 | `/guild rename <name>` / `/guild transfer <player>` / `/guild kick <player>` / `/guild disband <guild>` | Guildmaster |
@@ -44,7 +44,7 @@ Each rank can have its own card art: `assets/kingdom_guild/card_layouts/<rank>.j
 ## Permission nodes (LuckPerms)
 | Node | Default | Allows |
 |---|---|---|
-| `kingdom_guild.create` | ops | Found guilds without being a king or sponsored |
+| `kingdom_guild.create` | nobody | Found guilds without being King or sponsored (still needs a kingdom when Tensura Kingdoms is installed) |
 | `kingdom_guild.sponsor` | everyone | Use `/sponsor` (still needs King/Lord rank) |
 | `kingdom_guild.add` | ops | `/guild add`, `/guild unlink`, the Guild Seal |
 | `kingdom_guild.admin` | ops | `/guildadmin` |
