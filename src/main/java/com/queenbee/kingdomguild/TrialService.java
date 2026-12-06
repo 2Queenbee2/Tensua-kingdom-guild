@@ -31,7 +31,7 @@ import java.util.UUID;
 public final class TrialService {
     public static final String BOSS_TAG = "kingdom_guild.trial_boss";
 
-    private record Active(UUID player, String rank, UUID boss, long endsAt, ResourceKey<Level> returnDim, Vec3 returnPos) {}
+    private record Active(UUID player, String rank, UUID boss, long endsAt, ResourceKey<Level> returnDim, Vec3 returnPos, UUID guild) {}
     private static final Map<String, Active> ACTIVE = new HashMap<>();   // rank -> current challenger
 
     private static Component red(String s) { return Component.literal(s).withStyle(ChatFormatting.RED); }
@@ -92,7 +92,7 @@ public final class TrialService {
         } else {
             l.add(new com.queenbee.kingdomguild.network.OpenTrialPayload.Req("Passed the SS trial", m != null && "SS".equalsIgnoreCase(m.trialRank)));
         }
-        l.add(new com.queenbee.kingdomguild.network.OpenTrialPayload.Req(String.format(Locale.ROOT, "Guild EXP %,d / %,d", Math.min(exp, need), need), exp >= need));
+        l.add(new com.queenbee.kingdomguild.network.OpenTrialPayload.Req(String.format(Locale.ROOT, "Your EXP %,d / %,d", Math.min(exp, need), need), exp >= need));
         long until = m == null ? 0 : m.trialCooldowns.getOrDefault(rank, 0L);
         long now = System.currentTimeMillis();
         l.add(new com.queenbee.kingdomguild.network.OpenTrialPayload.Req(until > now
@@ -146,7 +146,8 @@ public final class TrialService {
             refund(p, t);
             return;
         }
-        ACTIVE.put(rank, new Active(p.getUUID(), rank, boss.getUUID(), System.currentTimeMillis() + t.timeLimitSeconds * 1000L, backDim, backPos));
+        ACTIVE.put(rank, new Active(p.getUUID(), rank, boss.getUUID(), System.currentTimeMillis() + t.timeLimitSeconds * 1000L, backDim, backPos,
+                GuildEvents.recentGuild(p)));
         title(p, Component.literal(rank + " Trial").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
                 Component.literal("Defeat " + boss.getName().getString() + " within " + (t.timeLimitSeconds / 60) + " minutes").withStyle(ChatFormatting.YELLOW));
         KingdomGuild.LOG.info("{} started the {} trial", p.getGameProfile().getName(), rank);
@@ -200,7 +201,15 @@ public final class TrialService {
             m.trialRank = a.rank();
             data.setDirty();
             String name = p != null ? p.getGameProfile().getName() : "Someone";
-            server.getPlayerList().broadcastSystemMessage(Component.literal(name + " passed the " + a.rank() + " trial and is now an " + a.rank() + "-rank adventurer!")
+            // the guild the trial was taken at earns guild EXP
+            GuildConfig.Trial tr = GuildConfig.trials.trials.get(a.rank());
+            GuildData.Guild g = data.guild(a.guild());
+            String guildPart = "";
+            if (g != null && tr != null && tr.guildExpReward > 0) {
+                GuildService.addGuildExp(server, g, tr.guildExpReward);
+                guildPart = " " + g.name + " gains " + tr.guildExpReward + " guild EXP!";
+            }
+            server.getPlayerList().broadcastSystemMessage(Component.literal(name + " passed the " + a.rank() + " trial and is now an " + a.rank() + "-rank adventurer!" + guildPart)
                     .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
             KingdomGuild.LOG.info("{} passed the {} trial", name, a.rank());
         } else {
