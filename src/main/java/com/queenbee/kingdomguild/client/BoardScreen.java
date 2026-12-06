@@ -36,6 +36,9 @@ public class BoardScreen extends Screen {
             int ry = y + (i - start) * ROW;
             if (e.mine()) {
                 addRenderableWidget(Button.builder(Component.literal("Withdraw"), b -> act(e, BoardActionPayload.WITHDRAW)).bounds(x + W - 66, ry + 5, 60, 18).build());
+            } else if (d.canPartyTake()) {
+                addRenderableWidget(Button.builder(Component.literal("Solo"), b -> act(e, BoardActionPayload.TAKE)).bounds(x + W - 98, ry + 5, 44, 18).build());
+                addRenderableWidget(Button.builder(Component.literal("Party"), b -> act(e, BoardActionPayload.TAKE_PARTY)).bounds(x + W - 50, ry + 5, 44, 18).build());
             } else {
                 addRenderableWidget(Button.builder(Component.literal("Take"), b -> act(e, BoardActionPayload.TAKE)).bounds(x + W - 66, ry + 5, 60, 18).build());
             }
@@ -86,9 +89,9 @@ public class BoardScreen extends Screen {
             g.fill(x + 10, ry + 5, x + 28, ry + 23, rc);
             g.drawCenteredString(font, e.rank(), x + 19, ry + 10, 0xFFFFFFFF);
             String title = ("HUNT".equals(e.type()) ? "Hunt " : "Gather ") + e.amount() + "x " + e.target();
-            g.drawString(font, fit(title, W - 110), x + 34, ry + 5, 0xFF3C2414, false);
-            g.drawString(font, fit("Reward: " + e.reward(), W - 110), x + 34, ry + 16, 0xFF7A5A3C, false);
-            if (mouseX >= x + 6 && mouseX < x + W - 70 && mouseY >= ry && mouseY < ry + ROW) {
+            g.drawString(font, fit(title, W - 140), x + 34, ry + 5, 0xFF3C2414, false);
+            g.drawString(font, fit("Reward: " + e.reward(), W - 140), x + 34, ry + 16, 0xFF7A5A3C, false);
+            if (mouseX >= x + 6 && mouseX < x + W - 102 && mouseY >= ry && mouseY < ry + ROW) {
                 g.renderTooltip(font, List.of(Component.literal(title), Component.literal("Rank " + e.rank()),
                         Component.literal("Reward: " + e.reward()), Component.literal("Posted by " + e.poster())), java.util.Optional.empty(), mouseX, mouseY);
             }

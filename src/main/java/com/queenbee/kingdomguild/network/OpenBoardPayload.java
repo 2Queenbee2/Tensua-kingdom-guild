@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
 import java.util.List;
 
-public record OpenBoardPayload(String boardId, String guild, int capacity, List<Entry> entries) implements CustomPacketPayload {
+public record OpenBoardPayload(String boardId, String guild, int capacity, boolean canPartyTake, List<Entry> entries) implements CustomPacketPayload {
     public record Entry(String id, String type, String target, int amount, String rank, String reward, String poster, boolean mine) {}
 
     public static final Type<OpenBoardPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(KingdomGuild.MODID, "open_board"));
@@ -20,6 +20,7 @@ public record OpenBoardPayload(String boardId, String guild, int capacity, List<
                 ByteBufCodecs.STRING_UTF8.encode(buf, p.boardId);
                 ByteBufCodecs.STRING_UTF8.encode(buf, p.guild);
                 ByteBufCodecs.VAR_INT.encode(buf, p.capacity);
+                ByteBufCodecs.BOOL.encode(buf, p.canPartyTake);
                 ByteBufCodecs.VAR_INT.encode(buf, p.entries.size());
                 for (Entry en : p.entries) {
                     ByteBufCodecs.STRING_UTF8.encode(buf, en.id());
@@ -36,6 +37,7 @@ public record OpenBoardPayload(String boardId, String guild, int capacity, List<
                 String id = ByteBufCodecs.STRING_UTF8.decode(buf);
                 String guild = ByteBufCodecs.STRING_UTF8.decode(buf);
                 int cap = ByteBufCodecs.VAR_INT.decode(buf);
+                boolean party = ByteBufCodecs.BOOL.decode(buf);
                 int n = ByteBufCodecs.VAR_INT.decode(buf);
                 List<Entry> list = new ArrayList<>();
                 for (int i = 0; i < n; i++) {
@@ -44,7 +46,7 @@ public record OpenBoardPayload(String boardId, String guild, int capacity, List<
                             ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
                             ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.BOOL.decode(buf)));
                 }
-                return new OpenBoardPayload(id, guild, cap, list);
+                return new OpenBoardPayload(id, guild, cap, party, list);
             });
 
     @Override

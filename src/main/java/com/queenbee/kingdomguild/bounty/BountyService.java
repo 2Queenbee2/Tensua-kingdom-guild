@@ -261,16 +261,37 @@ public final class BountyService {
         for (BountyData.Bounty b : data.onBoard(board.id)) {
             entries.add(new OpenBoardPayload.Entry(b.id.toString(), b.type.name(), b.targetName, b.amount, b.rank, b.rewardText, b.posterName, p.getUUID().equals(b.poster)));
         }
-        PacketDistributor.sendToPlayer(p, new OpenBoardPayload(board.id.toString(), g == null ? "Bounty Board" : g.name, board.capacity(), entries));
+        GuildData.Party party = GuildData.get(p.server).partyOf(p.getUUID());
+        PacketDistributor.sendToPlayer(p, new OpenBoardPayload(board.id.toString(), g == null ? "Bounty Board" : g.name, board.capacity(),
+                party != null && party.registered, entries));
     }
 
-    public static void take(ServerPlayer p, UUID boardId, UUID bountyId) {
+    /** Party bounties need a registered party with every member online. Returns a problem, or null if fine. */
+    public static String partyProblem(ServerPlayer p, GuildData.Party party) {
+        if (party == null) return "You're not in a party.";
+        if (!party.registered) return "Register your party at a guild receptionist first.";
+        List<String> offline = new ArrayList<>();
+        for (UUID u : party.members) {
+            if (p.server.getPlayerList().getPlayer(u) == null) offline.add(u.toString().substring(0, 8));
+        }
+        if (!offline.isEmpty()) return "Your whole party must be online to take a party bounty (" + offline.size() + " offline).";
+        return null;
+    }
+
+    public static void take(ServerPlayer p, UUID boardId, UUID bountyId, boolean asParty) {
         BountyData data = BountyData.get(p.server);
         BountyData.Bounty b = data.bounties.get(bountyId);
         if (b == null || b.state != BountyData.State.OPEN || !boardId.equals(b.board)) { p.sendSystemMessage(red("That bounty is no longer on the board.")); return; }
         if (!GuildService.isMember(p.getUUID(), p.server)) { p.sendSystemMessage(red("You need a guild license to take bounties.")); return; }
         if (p.getUUID().equals(b.poster)) { p.sendSystemMessage(red("You can't take your own bounty. Withdraw it instead.")); return; }
         GuildData.Guild g = GuildData.get(p.server).guild(b.guild);
+        GuildData.Party party = null;
+        if (asParty) {
+            party = GuildData.get(p.server).partyOf(p.getUUID());
+            String problem = partyProblem(p, party);
+            if (problem != null) { p.sendSystemMessage(red(problem)); return; }
+        }
+        b.party = party == null ? null : party.id;
         b.state = BountyData.State.TAKEN;
         b.board = null;
         b.holder = p.getUUID();
@@ -278,7 +299,7 @@ public final class BountyService {
         data.setDirty();
         ItemStack paper = BountyPaperItem.paperFor(b, g == null ? "" : g.name);
         if (!p.getInventory().add(paper)) p.drop(paper, false);
-        p.sendSystemMessage(green("You took the bounty. Hand the paper to a receptionist of " + (g == null ? "the guild" : g.name) + " to accept it."));
+        p.sendSystemMessage(green("You took the bounty" + (party != null ? " for party " + party.name : " solo") + ". Hand the paper to a receptionist of " + (g == null ? "the guild" : g.name) + " to accept it."));
     }
 
     public static void withdraw(ServerPlayer p, UUID boardId, UUID bountyId) {
@@ -323,9 +344,15 @@ public final class BountyService {
         b.state = BountyData.State.ACTIVE;
         b.holder = p.getUUID();
         b.holderName = p.getGameProfile().getName();
-        GuildData.Party party = GuildData.get(p.server).partyOf(p.getUUID());
-        if (party != null && !party.registered) party = null; // only registered parties share bounties
-        b.party = party == null ? null : party.id;
+        // solo or party was decided when the bounty was taken from the board
+        GuildData.Party party = b.party == null ? null : GuildData.get(p.server).parties.get(b.party);
+        if (b.party != null) {
+            if (party == null || !party.members.contains(p.getUUID())) { b.party = null; party = null; }
+            else {
+                String problem = partyProblem(p, party);
+                if (problem != null) { p.sendSystemMessage(red(problem)); return; }
+            }
+        }
         b.progress = 0;
         data.setDirty();
         BountyPaperItem.writeFrom(paper, b, g.name);

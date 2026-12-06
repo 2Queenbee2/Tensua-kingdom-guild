@@ -28,7 +28,8 @@ public final class GuildNetwork {
                     if (!(ctx.player() instanceof ServerPlayer sp)) return;
                     try {
                         UUID board = UUID.fromString(p.boardId()), bounty = UUID.fromString(p.bountyId());
-                        if (p.action() == BoardActionPayload.TAKE) BountyService.take(sp, board, bounty);
+                        if (p.action() == BoardActionPayload.TAKE) BountyService.take(sp, board, bounty, false);
+                        else if (p.action() == BoardActionPayload.TAKE_PARTY) BountyService.take(sp, board, bounty, true);
                         else if (p.action() == BoardActionPayload.WITHDRAW) BountyService.withdraw(sp, board, bounty);
                     } catch (IllegalArgumentException ignored) {}
                 }));
