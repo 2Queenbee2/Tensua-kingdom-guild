@@ -7,7 +7,7 @@ A guild system for NeoForge 1.21.1 built around **Tensura Kingdoms & Factions**.
 - **Sponsorship:** a kingdom's **King or Lord** can `/sponsor <player>` a member of their own kingdom. That member can then found one guild with `/guild create`. Ranks that can sponsor are set in `sponsorKingdomRanks`.
 - **Front desk:** staff look at a CustomNPC and run `/guild add <guild name>`. Every NPC linked to the same guild shares its name and data. `/guild unlink` removes the link; the Guild Seal shows which guild an NPC belongs to (sneak-click to unlink).
 - **Joining:** players right-click a guild's receptionist. Their first join gives them a **Guild Card** (their license). Players can be in several guilds (`maxGuildsPerPlayer`); their **main guild** shows in their name tag and on the card.
-- **Player rank** F → S from EXP follows the player across guilds. **SS / SSS** are trial ranks (`/guildadmin trial`).
+- **Player rank** F → S from EXP follows the player across guilds. **SS / SSS** are trial ranks (`/guildadmin trial`) and need OWASkillLock **God Mode** (`trialRanksRequireGodMode`; detected from the `owaskilllock.unlocked_godmode` permission or the `owa_godmode` tag).
 - **Guild level** comes from the guild's own EXP (`guild_levels.json`). Higher levels allow more members and more open bounties.
 - **Guild Card**: soulbound, can't be dropped, comes back after death, texture changes with rank. Right-click to open it.
 
@@ -16,7 +16,8 @@ A guild system for NeoForge 1.21.1 built around **Tensura Kingdoms & Factions**.
 - **Bounty Paper**: craft 4 from paper + ink sac. Right-click a blank one to write a bounty: **Hunt** (kill X of a creature) or **Gather** (bring X of an item), a rank **F-S** (sets EXP and the minimum rank to accept) and up to 3 reward stacks, which are held on the paper. Sneak + use a signed paper to clear it and get the rewards back.
 - **Bounty boards**: build any frame with a back wall exactly **2 blocks tall and 3, 6, 9... wide**, made of a different block from its surroundings. Staff look at the wall and run `/board create <guild>`. Each 3x2 is one **board section**; a guild's level sets how many sections it may own (`boardSections` in `guild_levels.json`). Each wall block holds one bounty. `/board info`, `/board remove` (or sneak-break as staff).
 - **Posting**: right-click the board with a signed paper. Only members of the guild's kingdom can post (`postRequiresSameKingdom`). Right-click empty-handed to see the board, take a bounty **Solo** or as a **Party** (registered party, every member online), or **Withdraw** your own.
-- **Receptionist**: **Accept bounty** (needs the rank), **Hand in bounty** (Gather takes the items, which go to the poster as a delivery), **Give up bounty**, **Collect deliveries**, **New card**.
+- **Receptionist**: **Accept bounty** (needs the rank), **Hand in bounty** (Gather takes the items, which go to the poster as a delivery), **Give up bounty**, **Bounty chest**, **New card**.
+- **Bounty chest** (`/bounty chest`): a take-only double chest per player where gathered goods for posters, refunds, offline party shares and party chest leftovers land. If it's full, items queue and move in as you make room.
 - **EXP**: player EXP by bounty rank (`rankExp` in `bounties.json`); the guild gets `guildExpShare` (10%). Bounties are the only EXP source.
 - Hihi'Irokane (`tensura:hihiirokane*`) can't be a reward (`rewardBlacklist`).
 
