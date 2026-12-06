@@ -1,0 +1,33 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "kingdom_guild"
+version = "1.0.0"
+displayName = "Tensura Kingdom Guild"
+authors = "QueenBee"
+description = '''
+A guild system built for Tensura Kingdoms & Factions: guild ranks F to S (SS and SSS by trial), a soulbound Guild Card, kingdom guild names and CustomNPCs guild receptionists.
+'''
+
+[[dependencies.kingdom_guild]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.kingdom_guild]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.22)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.kingdom_guild]]
+modId = "tensura_kingdoms"
+type = "optional"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"

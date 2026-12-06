@@ -1,0 +1,56 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "kingdom_guild:item/guild_card_f"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "kingdom_guild:rank": 0.1
+      },
+      "model": "kingdom_guild:item/guild_card_e"
+    },
+    {
+      "predicate": {
+        "kingdom_guild:rank": 0.2
+      },
+      "model": "kingdom_guild:item/guild_card_d"
+    },
+    {
+      "predicate": {
+        "kingdom_guild:rank": 0.3
+      },
+      "model": "kingdom_guild:item/guild_card_c"
+    },
+    {
+      "predicate": {
+        "kingdom_guild:rank": 0.4
+      },
+      "model": "kingdom_guild:item/guild_card_b"
+    },
+    {
+      "predicate": {
+        "kingdom_guild:rank": 0.5
+      },
+      "model": "kingdom_guild:item/guild_card_a"
+    },
+    {
+      "predicate": {
+        "kingdom_guild:rank": 0.6
+      },
+      "model": "kingdom_guild:item/guild_card_s"
+    },
+    {
+      "predicate": {
+        "kingdom_guild:rank": 0.7
+      },
+      "model": "kingdom_guild:item/guild_card_ss"
+    },
+    {
+      "predicate": {
+        "kingdom_guild:rank": 0.8
+      },
+      "model": "kingdom_guild:item/guild_card_sss"
+    }
+  ]
+}

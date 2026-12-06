@@ -1,0 +1,14 @@
+package com.queenbee.kingdomguild.client;
+
+import com.queenbee.kingdomguild.network.OpenCardPayload;
+import com.queenbee.kingdomguild.network.OpenReceptionPayload;
+import net.minecraft.client.Minecraft;
+
+/** Only ever called on the client. */
+public final class ClientHandlers {
+    public static void openCard(OpenCardPayload p) { Minecraft.getInstance().setScreen(new GuildCardScreen(p)); }
+
+    public static void openReception(OpenReceptionPayload p) { Minecraft.getInstance().setScreen(new ReceptionScreen(p)); }
+
+    private ClientHandlers() {}
+}
