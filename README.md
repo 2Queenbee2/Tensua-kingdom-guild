@@ -25,6 +25,9 @@ A guild system for NeoForge 1.21.1 built around **Tensura Kingdoms & Factions**.
 - `/party create <name>` (max 5 by `maxPartySize`), `/party invite <player>`, `/party accept`, `/party leave`, `/party kick <player>`, `/party disband` (also at a receptionist), `/party` for info.
 - The leader registers the party at a receptionist (**Register party**, type the exact name). Registered parties share bounties: kills by any member count, every member gets the bounty's full EXP, and the reward goes once into the **party chest** (`/party chest`, members only; `/party chest lock|unlock` by the leader). `partyRewardMode`: `chest` (default), `split`, or `submitter`.
 
+## Card designs
+Each rank can have its own card art: `assets/kingdom_guild/card_layouts/<rank>.json` (e.g. `s.json`, `ss.json`, `sss.json`) points at a texture and says where the portrait, name, guild name, EXP bar and quest text go, in pixels of the art. Ranks without a file use `default.json`. A resource pack can replace or add any of them.
+
 ## Commands
 | Command | Who |
 |---|---|

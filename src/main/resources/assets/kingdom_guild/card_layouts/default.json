@@ -1,0 +1,49 @@
+{
+  "texture": "kingdom_guild:textures/gui/guild_card.png",
+  "artWidth": 1506,
+  "artHeight": 981,
+  "texWidth": 768,
+  "texHeight": 500,
+  "portrait": [
+    110,
+    92,
+    452,
+    482
+  ],
+  "name": {
+    "x": 650,
+    "cy": 78,
+    "maxWidth": 690,
+    "scale": 1.7
+  },
+  "guild": {
+    "cx": 1062,
+    "cy": 264,
+    "maxWidth": 620,
+    "scale": 1.8
+  },
+  "rank": {
+    "draw": true,
+    "x": 940,
+    "cy": 459,
+    "scale": 2.4
+  },
+  "bar": [
+    592,
+    523,
+    1197,
+    549
+  ],
+  "next": {
+    "x": 1236,
+    "cy": 543,
+    "maxWidth": 200,
+    "scale": 1.1
+  },
+  "quest": {
+    "x": 110,
+    "cy1": 770,
+    "cy2": 830,
+    "maxWidth": 1250
+  }
+}

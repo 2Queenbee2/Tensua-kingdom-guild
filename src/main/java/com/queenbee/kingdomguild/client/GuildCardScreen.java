@@ -1,28 +1,21 @@
 package com.queenbee.kingdomguild.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.queenbee.kingdomguild.KingdomGuild;
 import com.queenbee.kingdomguild.network.OpenCardPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
-/**
- * Guild Card screen drawn over QueenBee's card art (textures/gui/guild_card.png, 768x500).
- * All positions below are in "art pixels" of the 1506x981 master image and are scaled to the screen.
- */
+/** The Guild Card, drawn over the card art for the holder's rank (see CardLayout and card_layouts/*.json). */
 public class GuildCardScreen extends Screen {
-    private static final ResourceLocation CARD = ResourceLocation.fromNamespaceAndPath(KingdomGuild.MODID, "textures/gui/guild_card.png");
-    private static final int ART_W = 1506, ART_H = 981, TEX_W = 768, TEX_H = 500;
-
     private static final int INK = 0xFF3C2414;      // dark brown text on parchment
     private static final int INK_SOFT = 0xFF7A5A3C;
-    private static final int CREAM = 0xFFF2E3BE;    // text on the navy banner
+    private static final int CREAM = 0xFFF2E3BE;    // text on the banner
 
     private final OpenCardPayload card;
+    private CardLayout L;
     private int left, top;
     private float s;    // gui units per art pixel
 
@@ -33,16 +26,17 @@ public class GuildCardScreen extends Screen {
 
     @Override
     protected void init() {
+        L = CardLayout.forRank(card.rank());
         float w = Math.min(400f, width - 16f);
-        float h = w * ART_H / ART_W;
-        if (h > height - 24f) { h = height - 24f; w = h * ART_W / ART_H; }
-        s = w / ART_W;
+        float h = w * L.artHeight / L.artWidth;
+        if (h > height - 24f) { h = height - 24f; w = h * L.artWidth / L.artHeight; }
+        s = w / L.artWidth;
         left = (int) ((width - w) / 2);
         top = (int) ((height - h) / 2);
     }
 
-    /** Text scales are designed for a 400-wide card; this keeps them in proportion on smaller screens. */
-    private float k() { return s / (400f / ART_W); }
+    /** Text scales are designed for a 400-wide card; this keeps them in proportion when the card is smaller. */
+    private float k() { return s * L.artWidth / 400f; }
 
     private int ax(float artX) { return left + Math.round(artX * s); }
     private int ay(float artY) { return top + Math.round(artY * s); }
@@ -50,68 +44,65 @@ public class GuildCardScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
-        int w = Math.round(ART_W * s), h = Math.round(ART_H * s);
+        int w = Math.round(L.artWidth * s), h = Math.round(L.artHeight * s);
 
         RenderSystem.enableBlend();
-        g.blit(CARD, left, top, w, h, 0, 0, TEX_W, TEX_H, TEX_W, TEX_H);
+        g.blit(L.textureId(), left, top, w, h, 0, 0, L.texWidth, L.texHeight, L.texWidth, L.texHeight);
 
-        // player model in the portrait frame
+        // player model in the portrait frame, looking straight ahead
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) {
-            int x1 = ax(110), y1 = ay(92), x2 = ax(452), y2 = ay(482);
+        if (mc.player != null && L.portrait != null) {
+            int x1 = ax(L.portrait[0]), y1 = ay(L.portrait[1]), x2 = ax(L.portrait[2]), y2 = ay(L.portrait[3]);
             int scale = Math.max(10, Math.round((y2 - y1) / 1.95f));
-            // look straight ahead: pretend the mouse sits level with the model's eyes
             float lookX = (x1 + x2) / 2f, lookY = y1 + (y2 - y1) * 0.30f;
             InventoryScreen.renderEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, scale, 0.0625f, lookX, lookY, mc.player);
         }
 
-        // player name (parchment bar, after the person icon)
-        float nameScale = fitScale(card.name(), 1.7f * k(), 690 * s);
-        text(g, card.name(), ax(650), ay(78), nameScale, INK, false, false);
+        if (L.name != null)
+            text(g, card.name(), ax(L.name.x), ay(L.name.cy), fitScale(card.name(), L.name.scale * k(), L.name.maxWidth * s), INK, false, false);
+        if (L.guild != null)
+            text(g, card.guild(), ax(L.guild.cx), ay(L.guild.cy), fitScale(card.guild(), L.guild.scale * k(), L.guild.maxWidth * s), CREAM, true, true);
 
-        // guild name centred in the navy banner
-        // 1.8x fits GuildConfig.GUILD_NAME_HARD_MAX (15) of the widest letters, so allowed names never shrink
-        float guildScale = fitScale(card.guild(), 1.8f * k(), 620 * s);
-        text(g, card.guild(), ax(1062), ay(264), guildScale, CREAM, true, true);
-
-        // rank after the painted "Rank:"
         int rankColor = 0xFF000000 | (card.rankColor() & 0xFFFFFF);
-        outlined(g, card.rank(), ax(940), ay(459), (card.rank().length() > 2 ? 2.0f : 2.4f) * k(), rankColor);
+        if (L.rank != null && L.rank.draw)
+            outlined(g, card.rank(), ax(L.rank.x), ay(L.rank.cy), (card.rank().length() > 2 ? 2.0f : L.rank.scale) * k(), rankColor);
 
         // EXP bar
         boolean max = card.nextExp() < 0;
-        float pct = max || card.nextExp() <= 0 ? 1f : Math.min(1f, card.exp() / (float) card.nextExp());
-        int bx1 = ax(592), by1 = ay(523), bx2 = ax(1197), by2 = ay(549);
-        int fill = Math.round((bx2 - bx1) * pct);
-        if (fill > 0) {
-            g.fill(bx1, by1, bx1 + fill, by2, rankColor);
-            g.fill(bx1, by1, bx1 + fill, by1 + Math.max(1, (by2 - by1) / 3), 0x38FFFFFF);
+        if (L.bar != null) {
+            float pct = max || card.nextExp() <= 0 ? 1f : Math.min(1f, card.exp() / (float) card.nextExp());
+            int bx1 = ax(L.bar[0]), by1 = ay(L.bar[1]), bx2 = ax(L.bar[2]), by2 = ay(L.bar[3]);
+            int fill = Math.round((bx2 - bx1) * pct);
+            int barColor = L.barColor(rankColor);
+            if (fill > 0) {
+                g.fill(bx1, by1, bx1 + fill, by2, barColor);
+                g.fill(bx1, by1, bx1 + fill, by1 + Math.max(1, (by2 - by1) / 3), 0x38FFFFFF);
+            }
+            String exp = max ? card.exp() + " EXP" : card.exp() + " / " + card.nextExp() + " EXP";
+            float expScale = Math.min(1f, (by2 - by1 + 2) / 9f);
+            text(g, exp, (bx1 + bx2) / 2, (by1 + by2) / 2, expScale, 0xFFFFFFFF, true, true);
         }
-        String exp = max ? card.exp() + " EXP" : card.exp() + " / " + card.nextExp() + " EXP";
-        float expScale = Math.min(1f, (by2 - by1 + 2) / 9f);
-        text(g, exp, (bx1 + bx2) / 2, (by1 + by2) / 2, expScale, 0xFFFFFFFF, true, true);
-        String next = max ? "MAX" : "Next: " + card.nextRank();
-        text(g, next, ax(1236), ay(543), fitScale(next, 1.1f * k(), 200 * s), INK, false, false);
+        if (L.next != null) {
+            String next = max ? "MAX" : "Next: " + card.nextRank();
+            text(g, next, ax(L.next.x), ay(L.next.cy), fitScale(next, L.next.scale * k(), L.next.maxWidth * s), INK, false, false);
+        }
 
-        // currently on quest (filled in by the bounty board)
-        if (card.quest().isEmpty()) {
-            text(g, "No active quest", ax(110), ay(770), 1.3f * k(), INK_SOFT, false, false);
-            text(g, "Take a bounty from a Bounty Board to see it here.", ax(110), ay(830), fitScale("Take a bounty from a Bounty Board to see it here.", 1f * k(), 1100 * s), INK_SOFT, false, false);
-        } else {
-            text(g, card.quest(), ax(110), ay(770), fitScale(card.quest(), 1.3f * k(), 1250 * s), INK, false, false);
-            text(g, card.questProgress(), ax(110), ay(830), fitScale(card.questProgress(), 1f * k(), 1250 * s), INK_SOFT, false, false);
+        // currently on quest
+        if (L.quest != null) {
+            String l1 = card.quest().isEmpty() ? "No active quest" : card.quest();
+            String l2 = card.quest().isEmpty() ? "Take a bounty from a Bounty Board to see it here." : card.questProgress();
+            text(g, l1, ax(L.quest.x), ay(L.quest.cy1), fitScale(l1, 1.3f * k(), L.quest.maxWidth * s), card.quest().isEmpty() ? INK_SOFT : INK, false, false);
+            text(g, l2, ax(L.quest.x), ay(L.quest.cy2), fitScale(l2, 1f * k(), L.quest.maxWidth * s), INK_SOFT, false, false);
         }
 
         g.drawCenteredString(font, "Press Esc to close", width / 2, top + h + 4, 0xFF9A9A9A);
     }
 
-    /** Largest scale up to max at which s fits in maxWidth gui units. */
     private float fitScale(String str, float max, float maxWidth) {
         int w = Math.max(1, font.width(str));
         return Math.min(max, maxWidth / w);
     }
 
-    /** Draws text with its left edge (or centre) at x and its vertical centre at cy. */
     private void text(GuiGraphics g, String str, int x, int cy, float scale, int color, boolean centered, boolean shadow) {
         g.pose().pushPose();
         g.pose().translate(x, cy - 4 * scale, 0);
@@ -121,12 +112,10 @@ public class GuildCardScreen extends Screen {
         g.pose().popPose();
     }
 
-    /** Coloured text with a dark outline so light rank colours stay readable on parchment. */
     private void outlined(GuiGraphics g, String str, int x, int cy, float scale, int color) {
         g.pose().pushPose();
         g.pose().translate(x, cy - 4 * scale, 0);
         g.pose().scale(scale, scale, 1f);
-        // thin outline: offsets shrink with the scale so it stays about one screen pixel wide
         float o = Math.max(0.35f, 0.9f / scale);
         float[][] offs = {{-o, 0}, {o, 0}, {0, -o}, {0, o}};
         for (float[] f : offs) {

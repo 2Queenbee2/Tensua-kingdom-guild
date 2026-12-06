@@ -96,7 +96,7 @@ public final class GuildConfig {
             l.add(new RankDef("B", 1500, "blue", false));
             l.add(new RankDef("A", 3000, "light_purple", false));
             l.add(new RankDef("S", 6000, "gold", false));
-            l.add(new RankDef("SS", 0, "red", true));
+            l.add(new RankDef("SS", 0, "dark_purple", true));
             l.add(new RankDef("SSS", 0, "dark_red", true));
             return l;
         }

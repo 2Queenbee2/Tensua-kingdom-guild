@@ -1,0 +1,47 @@
+{
+  "texture": "kingdom_guild:textures/gui/card_sss.png",
+  "artWidth": 756,
+  "artHeight": 507,
+  "texWidth": 756,
+  "texHeight": 507,
+  "portrait": [
+    46,
+    78,
+    202,
+    272
+  ],
+  "name": {
+    "x": 305,
+    "cy": 71,
+    "maxWidth": 240,
+    "scale": 1.7
+  },
+  "guild": {
+    "cx": 485,
+    "cy": 166,
+    "maxWidth": 280,
+    "scale": 1.8
+  },
+  "rank": {
+    "draw": false
+  },
+  "bar": [
+    265,
+    281,
+    595,
+    299
+  ],
+  "barColor": "#C8323A",
+  "next": {
+    "x": 612,
+    "cy": 293,
+    "maxWidth": 110,
+    "scale": 1.0
+  },
+  "quest": {
+    "x": 45,
+    "cy1": 400,
+    "cy2": 437,
+    "maxWidth": 640
+  }
+}
