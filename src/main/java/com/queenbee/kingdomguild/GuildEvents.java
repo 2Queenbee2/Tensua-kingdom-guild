@@ -223,6 +223,7 @@ public final class GuildEvents {
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
         tagCache.remove(e.getEntity().getUUID());
         lastReception.remove(e.getEntity().getUUID());
+        com.queenbee.kingdomguild.trial.CombatRecorder.forget(e.getEntity().getUUID());
     }
 
     private static int tick;
