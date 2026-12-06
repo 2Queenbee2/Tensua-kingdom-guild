@@ -16,6 +16,9 @@ import java.util.List;
 public final class GuildConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
+    /** Most characters the Guild Card banner can show at full size. Names are never allowed past this. */
+    public static final int GUILD_NAME_HARD_MAX = 15;
+
     public static class Fee {
         public String item = "tensura:silver_coin";
         public int count = 0;
@@ -34,7 +37,7 @@ public final class GuildConfig {
         public String guildTagColor = "gold";
         public boolean showRankInTag = true;
         public int guildNameMinLength = 3;
-        public int guildNameMaxLength = 24;
+        public int guildNameMaxLength = GUILD_NAME_HARD_MAX; // capped at 15 so the name fits the card banner
         public int guildNameCooldownHours = 24;
         public List<String> blockedNameWords = new ArrayList<>();
     }
@@ -75,6 +78,7 @@ public final class GuildConfig {
     public static void load() {
         general = read("general.json", General.class, new General());
         ranks = read("ranks.json", Ranks.class, new Ranks());
+        if (general.guildNameMaxLength > GUILD_NAME_HARD_MAX || general.guildNameMaxLength < 1) general.guildNameMaxLength = GUILD_NAME_HARD_MAX;
         if (ranks.ranks == null || ranks.ranks.isEmpty()) ranks.ranks = Ranks.defaults();
     }
 

@@ -5,7 +5,7 @@ A guild system for NeoForge 1.21.1 built around **Tensura Kingdoms & Factions**.
 ## Batch 1 (this version)
 - **Guild ranks** F → E → D → C → B → A → S from guild EXP. **SS** and **SSS** are trial ranks (granted with `/guildadmin trial`).
 - **Guild Card**: soulbound, bound to its owner, can't be dropped, comes back after death, and the texture changes with rank. Right-click to open the full card.
-- **Kingdom guild names**: the king names their kingdom's guild (`/guild name <name>`). Members show `[Guild Name RANK]` before their name in chat and the tab list.
+- **Kingdom guild names**: the king names their kingdom's guild (`/guild name <name>`, 3-15 characters so it always fits the card banner at full size). Members show `[Guild Name RANK]` before their name in chat and the tab list.
 - **Guild receptionists**: right-click any CustomNPC with the **Guild Seal** (admin item, Operator tab) or use `/guildadmin receptionist <targets> on`. Players right-click the NPC to register, view their card, or replace a lost card. Sneak-click in creative still lets staff edit the NPC.
 
 ## Commands

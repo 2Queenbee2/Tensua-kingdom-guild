@@ -41,6 +41,9 @@ public class GuildCardScreen extends Screen {
         top = (int) ((height - h) / 2);
     }
 
+    /** Text scales are designed for a 400-wide card; this keeps them in proportion on smaller screens. */
+    private float k() { return s / (400f / ART_W); }
+
     private int ax(float artX) { return left + Math.round(artX * s); }
     private int ay(float artY) { return top + Math.round(artY * s); }
 
@@ -61,16 +64,17 @@ public class GuildCardScreen extends Screen {
         }
 
         // player name (parchment bar, after the person icon)
-        float nameScale = fitScale(card.name(), 1.7f, 690 * s);
+        float nameScale = fitScale(card.name(), 1.7f * k(), 690 * s);
         text(g, card.name(), ax(650), ay(78), nameScale, INK, false, false);
 
         // guild name centred in the navy banner
-        float guildScale = fitScale(card.guild(), 2.2f, 450 * s);
+        // 1.8x fits GuildConfig.GUILD_NAME_HARD_MAX (15) of the widest letters, so allowed names never shrink
+        float guildScale = fitScale(card.guild(), 1.8f * k(), 620 * s);
         text(g, card.guild(), ax(1062), ay(264), guildScale, CREAM, true, true);
 
         // rank after the painted "Rank:"
         int rankColor = 0xFF000000 | (card.rankColor() & 0xFFFFFF);
-        outlined(g, card.rank(), ax(940), ay(459), card.rank().length() > 2 ? 2.0f : 2.4f, rankColor);
+        outlined(g, card.rank(), ax(940), ay(459), (card.rank().length() > 2 ? 2.0f : 2.4f) * k(), rankColor);
 
         // EXP bar
         boolean max = card.nextExp() < 0;
@@ -85,11 +89,11 @@ public class GuildCardScreen extends Screen {
         float expScale = Math.min(1f, (by2 - by1 + 2) / 9f);
         text(g, exp, (bx1 + bx2) / 2, (by1 + by2) / 2, expScale, 0xFFFFFFFF, true, true);
         String next = max ? "MAX" : "Next: " + card.nextRank();
-        text(g, next, ax(1236), ay(543), fitScale(next, 1.1f, 200 * s), INK, false, false);
+        text(g, next, ax(1236), ay(543), fitScale(next, 1.1f * k(), 200 * s), INK, false, false);
 
         // currently on quest (filled in by the bounty board)
-        text(g, "No active quest", ax(110), ay(770), 1.3f, INK_SOFT, false, false);
-        text(g, "Take a bounty from a Bounty Board to see it here.", ax(110), ay(830), fitScale("Take a bounty from a Bounty Board to see it here.", 1f, 1100 * s), INK_SOFT, false, false);
+        text(g, "No active quest", ax(110), ay(770), 1.3f * k(), INK_SOFT, false, false);
+        text(g, "Take a bounty from a Bounty Board to see it here.", ax(110), ay(830), fitScale("Take a bounty from a Bounty Board to see it here.", 1f * k(), 1100 * s), INK_SOFT, false, false);
 
         g.drawCenteredString(font, "Press Esc to close", width / 2, top + h + 4, 0xFF9A9A9A);
     }
