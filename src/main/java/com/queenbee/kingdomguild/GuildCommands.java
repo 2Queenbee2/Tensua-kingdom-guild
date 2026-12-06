@@ -114,6 +114,14 @@ public final class GuildCommands {
                         .executes(c -> trialTest(c.getSource(), c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "trial")))
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(c -> trialTest(c.getSource(), EntityArgument.getPlayer(c, "player"), StringArgumentType.getString(c, "trial"))))))
+                .then(Commands.literal("reset").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
+                    ServerPlayer rp = EntityArgument.getPlayer(c, "player");
+                    GuildData rd = GuildData.get(rp.server);
+                    rd.member(rp.getUUID()).trialCooldowns.clear();
+                    rd.setDirty();
+                    c.getSource().sendSuccess(() -> Component.literal("Cleared " + rp.getGameProfile().getName() + "'s trial cooldowns."), true);
+                    return 1;
+                })))
                 .then(Commands.literal("stop").executes(c -> {
                     int n = TrialService.stopAll(c.getSource().getServer());
                     c.getSource().sendSuccess(() -> Component.literal("Ended " + n + " trial(s)."), true);

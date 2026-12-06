@@ -48,17 +48,14 @@ public class TrialScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        int x = width / 2 - W / 2, y = top(), h = panelH();
-        g.fill(x - 2, y - 2, x + W + 2, y + h + 2, GOLD);
-        g.fill(x, y, x + W, y + h, PAPER);
-        g.fill(x, y, x + W, y + 22, NAVY);
+        int x = width / 2 - W / 2, y = top();
         super.render(g, mouseX, mouseY, partialTick);
         g.drawCenteredString(font, d.rank() + " Trial", width / 2, y + 7, CREAM);
 
         int ty = y + 30;
         g.drawString(font, d.npcName() + ":", x + 12, ty, INK, false);
         ty += 11;
-        for (FormattedCharSequence line : speech) { g.drawString(font, line, x + 12, ty, 0xFF5A4030, false); ty += 10; }
+        for (FormattedCharSequence line : speech) { g.drawString(font, line, x + 12, ty, 0xFF2A1A0E, false); ty += 10; }
         ty += 6;
         for (OpenTrialPayload.Req r : d.reqs()) {
             g.drawString(font, r.met() ? "✔" : "✘", x + 14, ty, r.met() ? 0xFF2E8B3A : 0xFFB02A2A, false);
@@ -67,12 +64,17 @@ public class TrialScreen extends Screen {
         }
         ty += 2;
         g.drawString(font, "Fee: " + d.fee(), x + 12, ty, INK, false);
-        g.drawString(font, "Time limit: " + d.minutes() + " min   |   Wait after failing: " + d.cooldownHours() + "h", x + 12, ty + 11, 0xFF7A5A3C, false);
+        g.drawString(font, "Time limit: " + d.minutes() + " min   |   Wait after failing: " + d.cooldownHours() + "h", x + 12, ty + 11, 0xFF4A3420, false);
     }
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         renderTransparentBackground(g);
+        // the panel goes here, after the dimming, so it stays bright and readable
+        int x = width / 2 - W / 2, y = top(), h = panelH();
+        g.fill(x - 2, y - 2, x + W + 2, y + h + 2, GOLD);
+        g.fill(x, y, x + W, y + h, PAPER);
+        g.fill(x, y, x + W, y + 22, NAVY);
     }
 
     @Override

@@ -102,7 +102,7 @@ public class ShadowEntity extends Monster {
         s.challenger = p.getUUID();
         s.entityData.set(COPY_OF, Optional.of(p.getUUID()));
         s.moveTo(at.x, at.y, at.z, p.getYRot(), 0);
-        s.setCustomName(Component.literal(p.getGameProfile().getName()));
+        s.setCustomName(Component.literal(p.getGameProfile().getName() + "'s Shadow").withStyle(net.minecraft.ChatFormatting.DARK_PURPLE));
         s.setCustomNameVisible(true);
         s.style = CombatRecorder.forShadow(com.queenbee.kingdomguild.GuildData.get(p.server).member(p.getUUID()));
 
@@ -228,6 +228,14 @@ public class ShadowEntity extends Monster {
     @Override
     public void aiStep() {
         super.aiStep();
+        if (level().isClientSide()) {   // shadowy smoke trailing off it
+            for (int i = 0; i < 2; i++) {
+                level().addParticle(i == 0 ? net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE : net.minecraft.core.particles.ParticleTypes.SQUID_INK,
+                        getRandomX(0.6), getRandomY(), getRandomZ(0.6), 0, 0.02, 0);
+            }
+            if (getRandom().nextInt(4) == 0)
+                level().addParticle(net.minecraft.core.particles.ParticleTypes.PORTAL, getRandomX(0.5), getRandomY() - 0.25, getRandomZ(0.5), 0, 0, 0);
+        }
         if (topUp && tickCount > 2 && !level().isClientSide()) { setHealth(getMaxHealth()); topUp = false; }   // after gear bonuses apply
     }
 
@@ -345,7 +353,7 @@ public class ShadowEntity extends Monster {
             if (hp <= f.retreatHealth() && s.getRandom().nextDouble() < f.retreatShare() * 0.2) { retreatTicks = 30 + s.getRandom().nextInt(30); return; }
 
             boolean ranged = s.holdsRanged() && (f.rangedShare() >= 0.25 || s.melee.isEmpty());
-            double want = ranged ? Math.max(6, f.preferredDistance()) : Math.min(Math.max(1.5, f.preferredDistance()), 4);
+            double want = ranged ? Math.max(6, f.preferredDistance()) : Math.min(Math.max(1.5, f.preferredDistance()), 2.2);
 
             if (strafeTicks > 0) {
                 strafeTicks--;
@@ -364,9 +372,9 @@ public class ShadowEntity extends Monster {
                 if (attackCooldown == 0 && dist <= 24 && s.getSensing().hasLineOfSight(t)) { s.shootAt(t); attackCooldown = 25; }
                 return;
             }
-            double reach = s.getBbWidth() * 2 + t.getBbWidth() + 0.6;
+            double reach = 3.0;   // same reach as a player
             if (dist <= reach + 1.5 && s.onGround() && attackCooldown <= 4 && s.getRandom().nextDouble() < f.critShare() * 0.5) s.getJumpControl().jump();   // jump crits
-            if (dist <= reach && attackCooldown == 0) {
+            if (dist <= reach && attackCooldown == 0 && s.getSensing().hasLineOfSight(t)) {
                 if (s.isUsingItem()) { s.stopUsingItem(); shieldTicks = 0; }
                 s.swing(InteractionHand.MAIN_HAND);
                 s.doHurtTarget(t);

@@ -79,6 +79,7 @@ public final class ShadowSkills {
             for (Object inst : learned) {
                 String id = id(inst);
                 if (blocked(id) || isHealing(id)) continue;   // healing skills are copied separately, not one of the 3
+                if (matches(id, GuildConfig.trials.shadowNonCombatSkills) || !pressable(inst)) continue;   // perception, analysis, passives...
                 try { if ((boolean) inst.getClass().getMethod("isTemporarySkill").invoke(inst)) continue; } catch (Throwable ignored) {}
                 int modes = 1;
                 try { modes = (int) inst.getClass().getMethod("getModes").invoke(inst); } catch (Throwable ignored) {}
@@ -102,6 +103,24 @@ public final class ShadowSkills {
             KingdomGuild.LOG.warn("Couldn't read skills for the Shadow: {}", t.toString());
         }
         return out;
+    }
+
+    /** True if the skill does something when pressed/held/released (an attack or active ability), not only a toggle or passive. */
+    static boolean pressable(Object inst) {
+        try {
+            Object skill = inst.getClass().getMethod("getSkill").invoke(inst);
+            for (Class<?> c = skill.getClass(); c != null; c = c.getSuperclass()) {
+                String n = c.getName();
+                if (n.startsWith("io.github.manasmods.manascore") || n.equals("java.lang.Object")) break;
+                String simple = c.getSimpleName();
+                if (simple.equals("Skill") || simple.equals("TensuraSkill") || simple.equals("Magic") || simple.equals("TensuraMagic")) break;
+                for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+                    String mn = m.getName();
+                    if (mn.equals("onPressed") || mn.equals("onHeld") || mn.equals("onRelease")) return true;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return false;
     }
 
     static boolean isHealing(String id) { return matches(id, GuildConfig.trials.shadowBaseHealingSkills); }
