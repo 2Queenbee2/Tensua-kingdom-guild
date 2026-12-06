@@ -1,5 +1,6 @@
 package com.queenbee.kingdomguild;
 
+import com.queenbee.kingdomguild.item.BountyPaperItem;
 import com.queenbee.kingdomguild.item.GuildCardItem;
 import com.queenbee.kingdomguild.item.GuildSealItem;
 import net.minecraft.world.item.Item;
@@ -14,6 +15,9 @@ public final class ModItems {
             () -> new GuildCardItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
     public static final DeferredItem<GuildSealItem> GUILD_SEAL = ITEMS.register("guild_seal",
             () -> new GuildSealItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
+    public static final DeferredItem<BountyPaperItem> BOUNTY_PAPER = ITEMS.register("bounty_paper",
+            () -> new BountyPaperItem(new Item.Properties().stacksTo(16)));
 
     private ModItems() {}
 }

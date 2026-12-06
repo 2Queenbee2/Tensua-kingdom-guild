@@ -11,6 +11,19 @@ A guild system for NeoForge 1.21.1 built around **Tensura Kingdoms & Factions**.
 - **Guild level** comes from the guild's own EXP (`guild_levels.json`). Higher levels allow more members and more open bounties.
 - **Guild Card**: soulbound, can't be dropped, comes back after death, texture changes with rank. Right-click to open it.
 
+
+## Bounties (batch 2)
+- **Bounty Paper**: craft 4 from paper + ink sac. Right-click a blank one to write a bounty: **Hunt** (kill X of a creature) or **Gather** (bring X of an item), a rank **F-S** (sets EXP and the minimum rank to accept) and up to 3 reward stacks, which are held on the paper. Sneak + use a signed paper to clear it and get the rewards back.
+- **Bounty boards**: build any frame with a back wall exactly **2 blocks tall and 3, 6, 9... wide**, made of a different block from its surroundings. Staff look at the wall and run `/board create <guild>`. Each 3x2 is one **board section**; a guild's level sets how many sections it may own (`boardSections` in `guild_levels.json`). Each wall block holds one bounty. `/board info`, `/board remove` (or sneak-break as staff).
+- **Posting**: right-click the board with a signed paper. Only members of the guild's kingdom can post (`postRequiresSameKingdom`). Right-click empty-handed to see the board, **Take** a bounty, or **Withdraw** your own.
+- **Receptionist**: **Accept bounty** (needs the rank), **Hand in bounty** (Gather takes the items, which go to the poster as a delivery), **Give up bounty**, **Collect deliveries**, **New card**.
+- **EXP**: player EXP by bounty rank (`rankExp` in `bounties.json`); the guild gets `guildExpShare` (10%). Bounties are the only EXP source.
+- Hihi'Irokane (`tensura:hihiirokane*`) can't be a reward (`rewardBlacklist`).
+
+## Parties
+- `/party create <name>` (max 5 by `maxPartySize`), `/party invite <player>`, `/party accept`, `/party leave`, `/party kick <player>`, `/party disband` (also at a receptionist), `/party` for info.
+- The leader registers the party at a receptionist (**Register party**, type the exact name). Registered parties share bounties: kills by any member count, every member gets the bounty's full EXP, and the reward goes once into the **party chest** (`/party chest`, members only; `/party chest lock|unlock` by the leader). `partyRewardMode`: `chest` (default), `split`, or `submitter`.
+
 ## Commands
 | Command | Who |
 |---|---|

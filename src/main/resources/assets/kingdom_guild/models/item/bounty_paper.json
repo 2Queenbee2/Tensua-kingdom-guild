@@ -1,0 +1,26 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "kingdom_guild:item/bounty_paper"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "kingdom_guild:paper": 0.1
+      },
+      "model": "kingdom_guild:item/bounty_paper_written"
+    },
+    {
+      "predicate": {
+        "kingdom_guild:paper": 0.2
+      },
+      "model": "kingdom_guild:item/bounty_paper_active"
+    },
+    {
+      "predicate": {
+        "kingdom_guild:paper": 0.3
+      },
+      "model": "kingdom_guild:item/bounty_paper_complete"
+    }
+  ]
+}

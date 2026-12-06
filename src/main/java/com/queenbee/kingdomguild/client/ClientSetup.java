@@ -18,6 +18,14 @@ public final class ClientSetup {
         e.enqueueWork(() -> ItemProperties.register(ModItems.GUILD_CARD.get(),
                 ResourceLocation.fromNamespaceAndPath(KingdomGuild.MODID, "rank"),
                 (stack, level, entity, seed) -> GuildCardItem.rankIndex(stack) / 10f));
+        e.enqueueWork(() -> ItemProperties.register(ModItems.BOUNTY_PAPER.get(),
+                ResourceLocation.fromNamespaceAndPath(KingdomGuild.MODID, "paper"),
+                (stack, level, entity, seed) -> com.queenbee.kingdomguild.item.BountyPaperItem.modelState(stack)));
+    }
+
+    @SubscribeEvent
+    public static void onMenuScreens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent e) {
+        e.register(com.queenbee.kingdomguild.ModMenus.WRITE_BOUNTY.get(), WriteBountyScreen::new);
     }
 
     private ClientSetup() {}

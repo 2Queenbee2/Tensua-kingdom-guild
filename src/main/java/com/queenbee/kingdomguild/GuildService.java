@@ -92,7 +92,7 @@ public final class GuildService {
         if (after.level > before) {
             Component msg = Component.literal(g.name + " reached guild level " + after.level + "! ")
                     .withStyle(ChatFormatting.GOLD)
-                    .append(Component.literal("Members: " + after.maxMembers + ", open bounties: " + after.maxBounties + ".").withStyle(ChatFormatting.YELLOW));
+                    .append(Component.literal("Members: " + after.maxMembers + ", board sections: " + after.boardSections + ".").withStyle(ChatFormatting.YELLOW));
             for (UUID u : g.members) {
                 ServerPlayer p = server.getPlayerList().getPlayer(u);
                 if (p != null) p.sendSystemMessage(msg);
@@ -247,8 +247,13 @@ public final class GuildService {
         String kingdom = KingdomsBridge.of(p.getUUID()).map(KingdomsBridge.KingdomInfo::name).orElse("No kingdom");
         String guild = mainGuildName(p);
         Integer color = color(r.color, ChatFormatting.WHITE).getColor();
+        com.queenbee.kingdomguild.bounty.BountyData.Bounty q = com.queenbee.kingdomguild.bounty.BountyService.currentQuest(p);
+        String quest = q == null ? "" : q.title() + "  (rank " + q.rank + ")";
+        String progress = q == null ? "" : (q.state == com.queenbee.kingdomguild.bounty.BountyData.State.COMPLETE
+                ? "Completed - return the paper to a receptionist"
+                : "Progress: " + Math.min(q.progress, q.amount) + " / " + q.amount + "   Reward: " + q.rewardText);
         PacketDistributor.sendToPlayer(p, new OpenCardPayload(p.getGameProfile().getName(), kingdom, guild == null ? "No guild" : guild,
-                r.id, color == null ? 0xFFFFFF : color, m.exp, nextExp(m), nextRankId(m)));
+                r.id, color == null ? 0xFFFFFF : color, m.exp, nextExp(m), nextRankId(m), quest, progress));
     }
 
     // ---------- membership ----------

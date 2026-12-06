@@ -7,7 +7,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-public record OpenCardPayload(String name, String kingdom, String guild, String rank, int rankColor, int exp, int nextExp, String nextRank)
+public record OpenCardPayload(String name, String kingdom, String guild, String rank, int rankColor, int exp, int nextExp, String nextRank, String quest, String questProgress)
         implements CustomPacketPayload {
     public static final Type<OpenCardPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(KingdomGuild.MODID, "open_card"));
 
@@ -21,12 +21,14 @@ public record OpenCardPayload(String name, String kingdom, String guild, String 
                 ByteBufCodecs.INT.encode(buf, p.exp);
                 ByteBufCodecs.INT.encode(buf, p.nextExp);
                 ByteBufCodecs.STRING_UTF8.encode(buf, p.nextRank);
+                ByteBufCodecs.STRING_UTF8.encode(buf, p.quest);
+                ByteBufCodecs.STRING_UTF8.encode(buf, p.questProgress);
             },
             buf -> new OpenCardPayload(
                     ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
                     ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
                     ByteBufCodecs.INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.INT.decode(buf),
-                    ByteBufCodecs.STRING_UTF8.decode(buf)));
+                    ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf)));
 
     @Override
     public Type<? extends CustomPacketPayload> type() { return TYPE; }

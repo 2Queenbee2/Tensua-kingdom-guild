@@ -1,0 +1,585 @@
+package com.queenbee.kingdomguild.bounty;
+
+import com.queenbee.kingdomguild.GuildConfig;
+import com.queenbee.kingdomguild.GuildData;
+import com.queenbee.kingdomguild.GuildService;
+import com.queenbee.kingdomguild.KingdomGuild;
+import com.queenbee.kingdomguild.KingdomsBridge;
+import com.queenbee.kingdomguild.item.BountyPaperItem;
+import com.queenbee.kingdomguild.network.OpenBoardPayload;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+public final class BountyService {
+    public static final List<String> POST_RANKS = List.of("F", "E", "D", "C", "B", "A", "S");
+
+    private static Component red(String s) { return Component.literal(s).withStyle(ChatFormatting.RED); }
+    private static Component green(String s) { return Component.literal(s).withStyle(ChatFormatting.GREEN); }
+
+    // ---------- target lookup ----------
+
+    private static Optional<ResourceLocation> lookup(String raw, java.util.function.Predicate<ResourceLocation> exists, Iterable<ResourceLocation> all) {
+        String in = raw.trim().toLowerCase(Locale.ROOT).replace(' ', '_');
+        if (in.isEmpty()) return Optional.empty();
+        if (in.contains(":")) {
+            ResourceLocation id = ResourceLocation.tryParse(in);
+            return id != null && exists.test(id) ? Optional.of(id) : Optional.empty();
+        }
+        for (String ns : List.of("minecraft", "tensura")) {
+            ResourceLocation id = ResourceLocation.tryParse(ns + ":" + in);
+            if (id != null && exists.test(id)) return Optional.of(id);
+        }
+        for (ResourceLocation id : all) if (id.getPath().equals(in)) return Optional.of(id);
+        return Optional.empty();
+    }
+
+    public static Optional<EntityType<?>> resolveEntity(String raw) {
+        return lookup(raw, BuiltInRegistries.ENTITY_TYPE::containsKey, BuiltInRegistries.ENTITY_TYPE.keySet())
+                .map(BuiltInRegistries.ENTITY_TYPE::get)
+                .filter(t -> t != EntityType.PLAYER);
+    }
+
+    public static Optional<Item> resolveItem(String raw) {
+        return lookup(raw, BuiltInRegistries.ITEM::containsKey, BuiltInRegistries.ITEM.keySet())
+                .map(BuiltInRegistries.ITEM::get)
+                .filter(i -> i != Items.AIR);
+    }
+
+    public static boolean blacklisted(ItemStack s) {
+        String id = BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
+        for (String b : GuildConfig.bounties.rewardBlacklist) {
+            if (b.endsWith("*") ? id.startsWith(b.substring(0, b.length() - 1)) : id.equals(b)) return true;
+        }
+        return false;
+    }
+
+    public static int rankIndex(String rank) {
+        return POST_RANKS.indexOf(rank.toUpperCase(Locale.ROOT));
+    }
+
+    // ---------- writing ----------
+
+    public static void sign(ServerPlayer p, int type, String target, int amount, String rank) {
+        if (!(p.containerMenu instanceof WriteBountyMenu menu)) return;
+        ItemStack paper = p.getMainHandItem();
+        if (!BountyPaperItem.isPaper(paper) || !BountyPaperItem.BLANK.equals(BountyPaperItem.state(paper)) || paper.getCount() != 1) {
+            p.sendSystemMessage(red("Hold a single blank Bounty Paper in your main hand."));
+            return;
+        }
+        BountyData.Type t = type == 1 ? BountyData.Type.GATHER : BountyData.Type.HUNT;
+        String targetId, targetName;
+        if (t == BountyData.Type.HUNT) {
+            Optional<EntityType<?>> e = resolveEntity(target);
+            if (e.isEmpty()) { p.sendSystemMessage(red("Unknown creature \"" + target + "\". Try a name like zombie or tensura:goblin.")); return; }
+            targetId = BuiltInRegistries.ENTITY_TYPE.getKey(e.get()).toString();
+            targetName = e.get().getDescription().getString();
+        } else {
+            Optional<Item> i = resolveItem(target);
+            if (i.isEmpty()) { p.sendSystemMessage(red("Unknown item \"" + target + "\". Try a name like iron_ingot.")); return; }
+            targetId = BuiltInRegistries.ITEM.getKey(i.get()).toString();
+            targetName = i.get().getDescription().getString();
+        }
+        int max = GuildConfig.bounties.maxAmount;
+        if (amount < 1 || amount > max) { p.sendSystemMessage(red("Amount must be 1-" + max + ".")); return; }
+        if (rankIndex(rank) < 0) { p.sendSystemMessage(red("Pick a rank from F to S.")); return; }
+
+        ListTag rewards = new ListTag();
+        List<String> parts = new ArrayList<>();
+        for (int i = 0; i < menu.rewards.getContainerSize(); i++) {
+            ItemStack r = menu.rewards.getItem(i);
+            if (r.isEmpty()) continue;
+            if (blacklisted(r)) { p.sendSystemMessage(red(r.getHoverName().getString() + " can't be used as a bounty reward.")); return; }
+            if (r.getItem() instanceof BountyPaperItem || r.getItem() instanceof com.queenbee.kingdomguild.item.GuildCardItem) {
+                p.sendSystemMessage(red("That can't be used as a bounty reward."));
+                return;
+            }
+        }
+        for (int i = 0; i < menu.rewards.getContainerSize(); i++) {
+            ItemStack r = menu.rewards.getItem(i);
+            if (r.isEmpty()) continue;
+            rewards.add(r.save(p.registryAccess()));
+            parts.add(r.getCount() + "x " + r.getHoverName().getString());
+        }
+        if (rewards.isEmpty()) { p.sendSystemMessage(red("Put at least one reward in the reward slots.")); return; }
+
+        CompoundTag d = new CompoundTag();
+        d.putString("state", BountyPaperItem.SIGNED);
+        d.putString("type", t.name());
+        d.putString("target", targetId);
+        d.putString("targetName", targetName);
+        d.putInt("amount", amount);
+        d.putString("rank", rank.toUpperCase(Locale.ROOT));
+        d.put("rewards", rewards);
+        d.putString("rewardText", String.join(", ", parts));
+        d.putString("posterName", p.getGameProfile().getName());
+        BountyPaperItem.setData(paper, d);
+        for (int i = 0; i < menu.rewards.getContainerSize(); i++) menu.rewards.setItem(i, ItemStack.EMPTY);
+        p.closeContainer();
+        p.sendSystemMessage(green("Bounty written. Pin it on a guild's bounty board."));
+    }
+
+    // ---------- boards ----------
+
+    /** Turns the wall the player is looking at into a bounty board for the guild. */
+    public static void createBoard(ServerPlayer p, GuildData.Guild g, BlockPos start, Direction face) {
+        ServerLevel level = p.serverLevel();
+        BountyData data = BountyData.get(p.server);
+        if (data.boardAt(level.dimension().location(), start) != null) { p.sendSystemMessage(red("That block is already part of a bounty board.")); return; }
+        BlockState wall = level.getBlockState(start);
+        if (wall.isAir()) { p.sendSystemMessage(red("Look at the back wall of the board.")); return; }
+        Block block = wall.getBlock();
+
+        // flood fill blocks of the same type, in the wall's plane only
+        Direction.Axis normal = face.getAxis();
+        Set<BlockPos> found = new HashSet<>();
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        queue.add(start);
+        found.add(start);
+        int limit = 64;
+        while (!queue.isEmpty() && found.size() <= limit) {
+            BlockPos cur = queue.poll();
+            for (Direction d : Direction.values()) {
+                if (d.getAxis() == normal) continue;
+                BlockPos n = cur.relative(d);
+                if (found.contains(n) || !level.getBlockState(n).is(block)) continue;
+                found.add(n);
+                queue.add(n);
+            }
+        }
+        if (found.size() > limit) { p.sendSystemMessage(red("That wall is too big. Make the back wall a different block from its surroundings.")); return; }
+
+        int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE, minA = Integer.MAX_VALUE, maxA = Integer.MIN_VALUE;
+        for (BlockPos b : found) {
+            int a = normal == Direction.Axis.X ? b.getZ() : b.getX();
+            minY = Math.min(minY, b.getY()); maxY = Math.max(maxY, b.getY());
+            minA = Math.min(minA, a); maxA = Math.max(maxA, a);
+        }
+        int height = maxY - minY + 1, width = maxA - minA + 1;
+        int needH = GuildConfig.bounties.boardHeight, secW = GuildConfig.bounties.boardSectionWidth;
+        if (normal == Direction.Axis.Y || found.size() != width * height || height != needH || width % secW != 0) {
+            p.sendSystemMessage(red("A bounty board's back wall must be a solid rectangle " + needH + " blocks tall and " + secW + ", " + (secW * 2) + ", " + (secW * 3) + "... blocks wide. This one is " + width + "x" + height + "."));
+            return;
+        }
+        int sections = width / secW;
+        int used = 0;
+        for (BountyData.Board b : data.boardsOf(g.id)) used += b.sections(secW);
+        int allowed = GuildService.level(g).boardSections;
+        if (used + sections > allowed) {
+            p.sendSystemMessage(red(g.name + " can own " + allowed + " board section(s) (one section = " + secW + "x" + needH + ") and already uses " + used + ". This board needs " + sections + ". Level the guild up first."));
+            return;
+        }
+        BountyData.Board b = new BountyData.Board();
+        b.id = UUID.randomUUID();
+        b.guild = g.id;
+        b.dimension = level.dimension().location();
+        b.width = width;
+        b.height = height;
+        for (BlockPos pos : found) b.blocks.add(pos.asLong());
+        data.boards.put(b.id, b);
+        data.setDirty();
+        p.sendSystemMessage(green("Bounty board created for " + g.name + ": " + width + "x" + height + ", holds " + b.capacity() + " bounties (" + (used + sections) + "/" + allowed + " sections used)."));
+    }
+
+    public static void removeBoard(ServerPlayer p, BountyData.Board b) {
+        BountyData data = BountyData.get(p.server);
+        // pinned bounties go back to their posters
+        for (BountyData.Bounty bo : data.onBoard(b.id)) refundToPoster(p.server, bo, "the board it was pinned to was removed");
+        data.boards.remove(b.id);
+        data.setDirty();
+        p.sendSystemMessage(Component.literal("Bounty board removed. Pinned bounties were returned to their posters.").withStyle(ChatFormatting.YELLOW));
+    }
+
+    // ---------- board actions ----------
+
+    public static void pin(ServerPlayer p, BountyData.Board board, ItemStack paper) {
+        GuildData gd = GuildData.get(p.server);
+        GuildData.Guild g = gd.guild(board.guild);
+        if (g == null) { p.sendSystemMessage(red("This board's guild no longer exists.")); return; }
+        if (GuildConfig.bounties.postRequiresSameKingdom && g.kingdom != null) {
+            Optional<KingdomsBridge.KingdomInfo> k = KingdomsBridge.of(p.getUUID());
+            if (k.isEmpty() || !k.get().id().equals(g.kingdom)) { p.sendSystemMessage(red("Only members of this guild's kingdom can post bounties here.")); return; }
+        }
+        BountyData data = BountyData.get(p.server);
+        if (data.onBoard(board.id).size() >= board.capacity()) { p.sendSystemMessage(red("This board is full.")); return; }
+        if (data.countPostedBy(p.getUUID()) >= GuildConfig.bounties.maxPostedPerPlayer) {
+            p.sendSystemMessage(red("You already have " + GuildConfig.bounties.maxPostedPerPlayer + " bounties posted."));
+            return;
+        }
+        CompoundTag d = BountyPaperItem.data(paper);
+        BountyData.Bounty b = new BountyData.Bounty();
+        b.id = UUID.randomUUID();
+        b.guild = g.id;
+        b.board = board.id;
+        b.type = BountyData.Type.valueOf(d.getString("type"));
+        b.target = d.getString("target");
+        b.targetName = d.getString("targetName");
+        b.amount = d.getInt("amount");
+        b.rank = d.getString("rank");
+        b.rewards = d.getList("rewards", Tag.TAG_COMPOUND);
+        b.rewardText = d.getString("rewardText");
+        b.poster = p.getUUID();
+        b.posterName = p.getGameProfile().getName();
+        b.created = System.currentTimeMillis();
+        data.bounties.put(b.id, b);
+        data.setDirty();
+        paper.shrink(1);
+        p.sendSystemMessage(green("Bounty pinned to " + g.name + "'s board: " + b.title() + "."));
+        KingdomGuild.LOG.info("{} posted bounty \"{}\" ({}) to {}", b.posterName, b.title(), b.rank, g.name);
+    }
+
+    public static void openBoard(ServerPlayer p, BountyData.Board board) {
+        GuildData.Guild g = GuildData.get(p.server).guild(board.guild);
+        BountyData data = BountyData.get(p.server);
+        List<OpenBoardPayload.Entry> entries = new ArrayList<>();
+        for (BountyData.Bounty b : data.onBoard(board.id)) {
+            entries.add(new OpenBoardPayload.Entry(b.id.toString(), b.type.name(), b.targetName, b.amount, b.rank, b.rewardText, b.posterName, p.getUUID().equals(b.poster)));
+        }
+        PacketDistributor.sendToPlayer(p, new OpenBoardPayload(board.id.toString(), g == null ? "Bounty Board" : g.name, board.capacity(), entries));
+    }
+
+    public static void take(ServerPlayer p, UUID boardId, UUID bountyId) {
+        BountyData data = BountyData.get(p.server);
+        BountyData.Bounty b = data.bounties.get(bountyId);
+        if (b == null || b.state != BountyData.State.OPEN || !boardId.equals(b.board)) { p.sendSystemMessage(red("That bounty is no longer on the board.")); return; }
+        if (!GuildService.isMember(p.getUUID(), p.server)) { p.sendSystemMessage(red("You need a guild license to take bounties.")); return; }
+        if (p.getUUID().equals(b.poster)) { p.sendSystemMessage(red("You can't take your own bounty. Withdraw it instead.")); return; }
+        GuildData.Guild g = GuildData.get(p.server).guild(b.guild);
+        b.state = BountyData.State.TAKEN;
+        b.board = null;
+        b.holder = p.getUUID();
+        b.holderName = p.getGameProfile().getName();
+        data.setDirty();
+        ItemStack paper = BountyPaperItem.paperFor(b, g == null ? "" : g.name);
+        if (!p.getInventory().add(paper)) p.drop(paper, false);
+        p.sendSystemMessage(green("You took the bounty. Hand the paper to a receptionist of " + (g == null ? "the guild" : g.name) + " to accept it."));
+    }
+
+    public static void withdraw(ServerPlayer p, UUID boardId, UUID bountyId) {
+        BountyData data = BountyData.get(p.server);
+        BountyData.Bounty b = data.bounties.get(bountyId);
+        if (b == null || b.state != BountyData.State.OPEN || !boardId.equals(b.board)) return;
+        if (!p.getUUID().equals(b.poster)) { p.sendSystemMessage(red("Only the poster can withdraw this bounty.")); return; }
+        data.bounties.remove(b.id);
+        data.setDirty();
+        giveStacks(p, b.rewards);
+        p.sendSystemMessage(Component.literal("Bounty withdrawn. Your rewards were returned.").withStyle(ChatFormatting.YELLOW));
+    }
+
+    // ---------- reception ----------
+
+    /** First paper in the inventory with the given state that belongs to the guild. */
+    public static ItemStack findPaper(ServerPlayer p, UUID guild, String state) {
+        BountyData data = BountyData.get(p.server);
+        Inventory inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if (!BountyPaperItem.isPaper(s) || !state.equals(BountyPaperItem.state(s))) continue;
+            UUID id = BountyPaperItem.bountyId(s);
+            BountyData.Bounty b = id == null ? null : data.bounties.get(id);
+            if (b != null && b.guild.equals(guild)) return s;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    public static void accept(ServerPlayer p, GuildData.Guild g) {
+        ItemStack paper = findPaper(p, g.id, BountyPaperItem.TAKEN);
+        if (paper.isEmpty()) { p.sendSystemMessage(red("You don't have a bounty paper from " + g.name + " to accept.")); return; }
+        BountyData data = BountyData.get(p.server);
+        BountyData.Bounty b = data.bounties.get(BountyPaperItem.bountyId(paper));
+        GuildData.Member m = GuildData.get(p.server).peek(p.getUUID());
+        int playerRank = m == null ? 0 : GuildService.rankIndex(m);
+        if (playerRank < rankIndex(b.rank)) { p.sendSystemMessage(red("This is a rank " + b.rank + " bounty. You need to be rank " + b.rank + " or higher.")); return; }
+        if (data.heldBy(p.getUUID()).size() >= GuildConfig.bounties.maxActivePerPlayer) {
+            p.sendSystemMessage(red("You already have " + GuildConfig.bounties.maxActivePerPlayer + " active bounties."));
+            return;
+        }
+        b.state = BountyData.State.ACTIVE;
+        b.holder = p.getUUID();
+        b.holderName = p.getGameProfile().getName();
+        GuildData.Party party = GuildData.get(p.server).partyOf(p.getUUID());
+        if (party != null && !party.registered) party = null; // only registered parties share bounties
+        b.party = party == null ? null : party.id;
+        b.progress = 0;
+        data.setDirty();
+        BountyPaperItem.writeFrom(paper, b, g.name);
+        if (party != null) {
+            for (UUID u : party.members) {
+                ServerPlayer mate = p.server.getPlayerList().getPlayer(u);
+                if (mate != null && mate != p) mate.sendSystemMessage(Component.literal(p.getGameProfile().getName() + " accepted a party bounty: " + b.title() + ".").withStyle(ChatFormatting.AQUA));
+            }
+        }
+        updateGather(p);
+        p.sendSystemMessage(green("Bounty accepted: " + b.title() + ". Your paper will track your progress."));
+    }
+
+    public static void submit(ServerPlayer p, GuildData.Guild g) {
+        ItemStack paper = findPaper(p, g.id, BountyPaperItem.COMPLETE);
+        if (paper.isEmpty()) paper = findPaper(p, g.id, BountyPaperItem.ACTIVE);
+        if (paper.isEmpty()) { p.sendSystemMessage(red("You don't have a bounty paper from " + g.name + " to hand in.")); return; }
+        BountyData data = BountyData.get(p.server);
+        BountyData.Bounty b = data.bounties.get(BountyPaperItem.bountyId(paper));
+        if (b.type == BountyData.Type.HUNT && b.progress < b.amount) { p.sendSystemMessage(red("Not done yet: " + b.progress + " / " + b.amount + " " + b.targetName + ".")); return; }
+        if (b.type == BountyData.Type.GATHER) {
+            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(b.target));
+            int have = count(p, item);
+            if (have < b.amount) { p.sendSystemMessage(red("You need " + b.amount + " " + b.targetName + " in your inventory (you have " + have + ").")); return; }
+            removeItems(p, item, b.amount);
+            // the gathered goods go to the poster
+            int left = b.amount;
+            while (left > 0) {
+                int n = Math.min(left, new ItemStack(item).getMaxStackSize());
+                deliver(p.server, b.poster, new ItemStack(item, n).save(p.registryAccess()), "your bounty \"" + b.title() + "\" was completed by " + p.getGameProfile().getName());
+                left -= n;
+            }
+        }
+        paper.shrink(1);
+        data.bounties.remove(b.id);
+        data.setDirty();
+        int exp = GuildConfig.bounties.rankExp.getOrDefault(b.rank, 0);
+        GuildData.Party party = b.party == null ? null : GuildData.get(p.server).parties.get(b.party);
+        if (party != null && party.registered) {
+            payParty(p, party, b, exp);
+        } else {
+            giveStacks(p, b.rewards);
+            if (exp > 0) GuildService.addExp(p, exp);
+        }
+        int guildExp = (int) Math.round(exp * GuildConfig.bounties.guildExpShare);
+        if (guildExp > 0) GuildService.addGuildExp(p.server, g, guildExp);
+        p.sendSystemMessage(green("Bounty complete!" + (party != null && party.registered ? "" : " You received " + b.rewardText + (exp > 0 ? " and " + exp + " EXP" : "") + ".")
+                + (guildExp > 0 ? " " + g.name + " gained " + guildExp + " guild EXP." : "")));
+        ServerPlayer poster = b.poster == null ? null : p.server.getPlayerList().getPlayer(b.poster);
+        if (poster != null && b.type == BountyData.Type.HUNT) poster.sendSystemMessage(Component.literal(p.getGameProfile().getName() + " completed your bounty \"" + b.title() + "\".").withStyle(ChatFormatting.GOLD));
+    }
+
+    /** Gives up an accepted bounty: it goes back on one of the guild's boards, or back to its poster. */
+    public static void abandon(ServerPlayer p, GuildData.Guild g) {
+        ItemStack paper = findPaper(p, g.id, BountyPaperItem.ACTIVE);
+        if (paper.isEmpty()) paper = findPaper(p, g.id, BountyPaperItem.COMPLETE);
+        if (paper.isEmpty()) { p.sendSystemMessage(red("You don't have an active bounty from " + g.name + ".")); return; }
+        BountyData data = BountyData.get(p.server);
+        BountyData.Bounty b = data.bounties.get(BountyPaperItem.bountyId(paper));
+        paper.shrink(1);
+        for (BountyData.Board board : data.boardsOf(g.id)) {
+            if (data.onBoard(board.id).size() < board.capacity()) {
+                b.state = BountyData.State.OPEN;
+                b.board = board.id;
+                b.holder = null;
+                b.holderName = "";
+                b.progress = 0;
+                data.setDirty();
+                p.sendSystemMessage(Component.literal("You gave up the bounty. It's back on " + g.name + "'s board.").withStyle(ChatFormatting.YELLOW));
+                return;
+            }
+        }
+        refundToPoster(p.server, b, "it was abandoned and the guild's boards are full");
+        p.sendSystemMessage(Component.literal("You gave up the bounty. The boards were full, so it went back to its poster.").withStyle(ChatFormatting.YELLOW));
+    }
+
+    /** Party reward: every member gets the full EXP; the item reward is paid once (party chest by default). */
+    private static void payParty(ServerPlayer submitter, GuildData.Party party, BountyData.Bounty b, int exp) {
+        List<UUID> mates = new ArrayList<>(party.members);
+        int n = mates.size();
+        String mode = GuildConfig.general.partyRewardMode == null ? "chest" : GuildConfig.general.partyRewardMode.toLowerCase(Locale.ROOT);
+        for (int i = 0; i < b.rewards.size(); i++) {
+            ItemStack stack = ItemStack.parseOptional(submitter.registryAccess(), b.rewards.getCompound(i));
+            if (stack.isEmpty()) continue;
+            switch (mode) {
+                case "submitter" -> give(submitter, stack);
+                case "split" -> {
+                    int share = stack.getCount() / n;
+                    int rest = stack.getCount() - share * n;
+                    for (UUID u : mates) {
+                        int amount = share + (u.equals(submitter.getUUID()) ? rest : 0);
+                        if (amount <= 0) continue;
+                        ItemStack part = stack.copyWithCount(amount);
+                        ServerPlayer mate = submitter.server.getPlayerList().getPlayer(u);
+                        if (mate != null) give(mate, part);
+                        else deliver(submitter.server, u, part.save(submitter.registryAccess()), "your share of the party bounty \"" + b.title() + "\"");
+                    }
+                }
+                default -> {
+                    ItemStack left = com.queenbee.kingdomguild.PartyChest.insert(submitter.server, party, stack);
+                    if (!left.isEmpty()) deliver(submitter.server, party.leader, left.save(submitter.registryAccess()), "the party chest was full");
+                }
+            }
+        }
+        String where = "chest".equals(mode) || !("split".equals(mode) || "submitter".equals(mode)) ? " Rewards are in the party chest (/party chest)." : "";
+        for (UUID u : mates) {
+            ServerPlayer mate = submitter.server.getPlayerList().getPlayer(u);
+            if (mate != null) {
+                if (exp > 0) GuildService.addExp(mate, exp);
+                mate.sendSystemMessage(Component.literal("Party bounty complete: " + b.title() + "! +" + exp + " EXP." + where).withStyle(ChatFormatting.GREEN));
+            } else if (exp > 0) {
+                GuildData gd = GuildData.get(submitter.server);
+                gd.member(u).exp += exp;
+                gd.setDirty();
+            }
+        }
+    }
+
+    private static void give(ServerPlayer p, ItemStack s) {
+        if (!p.getInventory().add(s)) p.drop(s, false);
+    }
+
+    public static int deliveryCount(ServerPlayer p) {
+        ListTag l = BountyData.get(p.server).deliveries.get(p.getUUID());
+        return l == null ? 0 : l.size();
+    }
+
+    public static void collect(ServerPlayer p) {
+        BountyData data = BountyData.get(p.server);
+        ListTag l = data.deliveries.remove(p.getUUID());
+        if (l == null || l.isEmpty()) { p.sendSystemMessage(Component.literal("Nothing is waiting for you.").withStyle(ChatFormatting.GRAY)); return; }
+        data.setDirty();
+        giveStacks(p, l);
+        p.sendSystemMessage(green("You collected " + l.size() + " delivery stack(s)."));
+    }
+
+    // ---------- tracking ----------
+
+    /** A hunt kill by the bounty holder. */
+    public static void onKill(ServerPlayer p, EntityType<?> type) {
+        BountyData data = BountyData.get(p.server);
+        String id = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
+        boolean changed = false;
+        GuildData.Party party = GuildData.get(p.server).partyOf(p.getUUID());
+        for (BountyData.Bounty b : data.activeFor(p.getUUID(), party == null ? null : party.id)) {
+            if (b.type != BountyData.Type.HUNT || b.state != BountyData.State.ACTIVE || !b.target.equals(id)) continue;
+            b.progress++;
+            if (b.progress >= b.amount) {
+                b.state = BountyData.State.COMPLETE;
+                ServerPlayer holder = p.server.getPlayerList().getPlayer(b.holder);
+                Component msg = Component.literal("Bounty complete: " + b.title() + "! " + b.holderName + " can return the paper to a receptionist.").withStyle(ChatFormatting.GREEN);
+                p.sendSystemMessage(msg);
+                if (holder != null && holder != p) holder.sendSystemMessage(msg);
+            }
+            changed = true;
+            ServerPlayer holder = p.server.getPlayerList().getPlayer(b.holder);
+            if (holder != null && holder != p) syncPapers(holder);
+        }
+        if (changed) { data.setDirty(); syncPapers(p); }
+    }
+
+    /** Gather bounties track how many of the item the holder carries. */
+    public static void updateGather(ServerPlayer p) {
+        BountyData data = BountyData.get(p.server);
+        boolean changed = false;
+        for (BountyData.Bounty b : data.heldBy(p.getUUID())) {
+            if (b.type != BountyData.Type.GATHER) continue;
+            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(b.target));
+            int have = Math.min(count(p, item), b.amount);
+            BountyData.State st = have >= b.amount ? BountyData.State.COMPLETE : BountyData.State.ACTIVE;
+            if (have != b.progress || st != b.state) {
+                if (st == BountyData.State.COMPLETE && b.state != st)
+                    p.sendSystemMessage(Component.literal("You have everything for: " + b.title() + ". Return the paper to a receptionist.").withStyle(ChatFormatting.GREEN));
+                b.progress = have;
+                b.state = st;
+                changed = true;
+            }
+        }
+        if (changed) data.setDirty();
+        syncPapers(p);
+    }
+
+    /** Rewrites every bounty paper in the player's inventory from the saved bounty. */
+    public static void syncPapers(ServerPlayer p) {
+        BountyData data = BountyData.get(p.server);
+        GuildData gd = GuildData.get(p.server);
+        Inventory inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if (!BountyPaperItem.isPaper(s)) continue;
+            UUID id = BountyPaperItem.bountyId(s);
+            if (id == null) continue;
+            BountyData.Bounty b = data.bounties.get(id);
+            if (b == null) continue;
+            CompoundTag d = BountyPaperItem.data(s);
+            if (d.getInt("progress") != b.progress || !d.getString("state").equals(b.state.name())) {
+                GuildData.Guild g = gd.guild(b.guild);
+                BountyPaperItem.writeFrom(s, b, g == null ? "" : g.name);
+            }
+        }
+    }
+
+    /** First active bounty for the card's "Currently on quest" panel, or null. */
+    public static BountyData.Bounty currentQuest(ServerPlayer p) {
+        GuildData.Party party = GuildData.get(p.server).partyOf(p.getUUID());
+        List<BountyData.Bounty> l = BountyData.get(p.server).activeFor(p.getUUID(), party == null ? null : party.id);
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    // ---------- items ----------
+
+    private static int count(ServerPlayer p, Item item) {
+        int n = 0;
+        Inventory inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if (s.is(item) && !BountyPaperItem.isPaper(s)) n += s.getCount();
+        }
+        return n;
+    }
+
+    private static void removeItems(ServerPlayer p, Item item, int amount) {
+        Inventory inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize() && amount > 0; i++) {
+            ItemStack s = inv.getItem(i);
+            if (!s.is(item)) continue;
+            int take = Math.min(amount, s.getCount());
+            s.shrink(take);
+            amount -= take;
+        }
+        inv.setChanged();
+    }
+
+    private static void giveStacks(ServerPlayer p, ListTag stacks) {
+        for (int i = 0; i < stacks.size(); i++) {
+            ItemStack s = ItemStack.parseOptional(p.registryAccess(), stacks.getCompound(i));
+            if (s.isEmpty()) continue;
+            if (!p.getInventory().add(s)) p.drop(s, false);
+        }
+    }
+
+    private static void deliver(MinecraftServer server, UUID player, Tag stack, String why) {
+        if (player == null) return;
+        BountyData.get(server).addDelivery(player, stack);
+        ServerPlayer online = server.getPlayerList().getPlayer(player);
+        if (online != null) online.sendSystemMessage(Component.literal("A delivery is waiting at any guild receptionist: " + why + ".").withStyle(ChatFormatting.GOLD));
+    }
+
+    private static void refundToPoster(MinecraftServer server, BountyData.Bounty b, String why) {
+        BountyData data = BountyData.get(server);
+        for (int i = 0; i < b.rewards.size(); i++) deliver(server, b.poster, b.rewards.getCompound(i), "a refund, because " + why);
+        data.bounties.remove(b.id);
+        data.setDirty();
+    }
+
+    private BountyService() {}
+}

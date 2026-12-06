@@ -101,8 +101,62 @@ public class GuildData extends SavedData {
         }
     }
 
+    /** A guild party: up to maxPartySize players who share bounties. */
+    public static class Party {
+        public UUID id;
+        public String name = "";
+        public UUID leader;
+        public boolean registered;       // registered at a receptionist: shares bounties, rewards go to the party chest
+        public UUID guild;               // guild it was registered with
+        public boolean chestLocked;      // only the leader may take items out
+        public ListTag chest = new ListTag();
+        public final Set<UUID> members = new LinkedHashSet<>();
+
+        CompoundTag save() {
+            CompoundTag t = new CompoundTag();
+            t.putUUID("id", id);
+            t.putString("name", name);
+            t.putBoolean("registered", registered);
+            if (guild != null) t.putUUID("guild", guild);
+            t.putBoolean("chestLocked", chestLocked);
+            t.put("chest", chest);
+            t.putUUID("leader", leader);
+            ListTag l = new ListTag();
+            for (UUID u : members) l.add(StringTag.valueOf(u.toString()));
+            t.put("members", l);
+            return t;
+        }
+
+        static Party load(CompoundTag t) {
+            Party p = new Party();
+            p.id = t.getUUID("id");
+            p.name = t.getString("name");
+            p.registered = t.getBoolean("registered");
+            if (t.hasUUID("guild")) p.guild = t.getUUID("guild");
+            p.chestLocked = t.getBoolean("chestLocked");
+            p.chest = t.getList("chest", Tag.TAG_COMPOUND);
+            p.leader = t.getUUID("leader");
+            ListTag l = t.getList("members", Tag.TAG_STRING);
+            for (int i = 0; i < l.size(); i++) {
+                try { p.members.add(UUID.fromString(l.getString(i))); } catch (IllegalArgumentException ignored) {}
+            }
+            return p;
+        }
+    }
+
     public final Map<UUID, Member> members = new HashMap<>();
     public final Map<UUID, Guild> guilds = new HashMap<>();
+    public final Map<UUID, Party> parties = new HashMap<>();
+
+    public Party partyByName(String name) {
+        for (Party p : parties.values()) if (p.name.equalsIgnoreCase(name.trim())) return p;
+        return null;
+    }
+
+    public Party partyOf(UUID player) {
+        for (Party p : parties.values()) if (p.members.contains(player)) return p;
+        return null;
+    }
 
     public static GuildData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -147,6 +201,10 @@ public class GuildData extends SavedData {
                 d.guilds.put(g.id, g);
             } catch (Exception ignored) {}
         }
+        ListTag pl = tag.getList("parties", Tag.TAG_COMPOUND);
+        for (int i = 0; i < pl.size(); i++) {
+            try { Party p = Party.load(pl.getCompound(i)); d.parties.put(p.id, p); } catch (Exception ignored) {}
+        }
         return d;
     }
 
@@ -158,6 +216,9 @@ public class GuildData extends SavedData {
         ListTag gl = new ListTag();
         for (Guild g : guilds.values()) gl.add(g.save());
         tag.put("guilds", gl);
+        ListTag pl = new ListTag();
+        for (Party p : parties.values()) pl.add(p.save());
+        tag.put("parties", pl);
         return tag;
     }
 }

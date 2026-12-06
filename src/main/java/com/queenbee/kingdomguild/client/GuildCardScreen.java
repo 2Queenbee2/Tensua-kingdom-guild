@@ -94,8 +94,13 @@ public class GuildCardScreen extends Screen {
         text(g, next, ax(1236), ay(543), fitScale(next, 1.1f * k(), 200 * s), INK, false, false);
 
         // currently on quest (filled in by the bounty board)
-        text(g, "No active quest", ax(110), ay(770), 1.3f * k(), INK_SOFT, false, false);
-        text(g, "Take a bounty from a Bounty Board to see it here.", ax(110), ay(830), fitScale("Take a bounty from a Bounty Board to see it here.", 1f * k(), 1100 * s), INK_SOFT, false, false);
+        if (card.quest().isEmpty()) {
+            text(g, "No active quest", ax(110), ay(770), 1.3f * k(), INK_SOFT, false, false);
+            text(g, "Take a bounty from a Bounty Board to see it here.", ax(110), ay(830), fitScale("Take a bounty from a Bounty Board to see it here.", 1f * k(), 1100 * s), INK_SOFT, false, false);
+        } else {
+            text(g, card.quest(), ax(110), ay(770), fitScale(card.quest(), 1.3f * k(), 1250 * s), INK, false, false);
+            text(g, card.questProgress(), ax(110), ay(830), fitScale(card.questProgress(), 1f * k(), 1250 * s), INK_SOFT, false, false);
+        }
 
         g.drawCenteredString(font, "Press Esc to close", width / 2, top + h + 4, 0xFF9A9A9A);
     }

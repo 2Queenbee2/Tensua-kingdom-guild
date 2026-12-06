@@ -35,6 +35,8 @@ public final class GuildConfig {
         public boolean requireKingdomToJoin = false;
         public int maxGuildsPerPlayer = 3;
         public int maxGuildsLedPerPlayer = 1;
+        public int maxPartySize = 5;
+        public String partyRewardMode = "chest"; // chest: rewards go into the party chest (/party chest); split: equal shares, rest to whoever hands in; submitter: all to whoever hands in
         public List<String> sponsorKingdomRanks = new ArrayList<>(List.of("KING", "LORD"));
         public boolean showGuildTag = true;
         public String guildTagColor = "gold";
@@ -49,22 +51,22 @@ public final class GuildConfig {
         public int level;
         public int exp;
         public int maxMembers;
-        public int maxBounties;
+        public int boardSections;
         public LevelDef() {}
-        public LevelDef(int level, int exp, int maxMembers, int maxBounties) { this.level = level; this.exp = exp; this.maxMembers = maxMembers; this.maxBounties = maxBounties; }
+        public LevelDef(int level, int exp, int maxMembers, int boardSections) { this.level = level; this.exp = exp; this.maxMembers = maxMembers; this.boardSections = boardSections; }
     }
 
     public static class Levels {
-        public String _readme = "Guild levels, lowest first. A guild reaches a level when its guild EXP is at least 'exp'. maxMembers caps who can join; maxBounties caps open bounties (bounty board).";
+        public String _readme = "Guild levels, lowest first. A guild reaches a level when its guild EXP is at least 'exp'. maxMembers caps who can join; boardSections = how many 3x2 board sections the guild may own in total (e.g. 2 = one 6x2 board or two 3x2 boards). Each wall block of a board holds one bounty.";
         public List<LevelDef> levels = defaults();
 
         static List<LevelDef> defaults() {
             List<LevelDef> l = new ArrayList<>();
-            l.add(new LevelDef(1, 0, 10, 3));
-            l.add(new LevelDef(2, 500, 15, 5));
-            l.add(new LevelDef(3, 1500, 20, 8));
-            l.add(new LevelDef(4, 4000, 30, 12));
-            l.add(new LevelDef(5, 10000, 50, 20));
+            l.add(new LevelDef(1, 0, 10, 1));
+            l.add(new LevelDef(2, 500, 15, 2));
+            l.add(new LevelDef(3, 1500, 20, 3));
+            l.add(new LevelDef(4, 4000, 30, 4));
+            l.add(new LevelDef(5, 10000, 50, 6));
             return l;
         }
     }
@@ -97,7 +99,26 @@ public final class GuildConfig {
         }
     }
 
+    public static class Bounties {
+        public String _readme = "Bounty settings. rankExp = player EXP for finishing a bounty of that rank. guildExpShare = part of that EXP the guild also gets. rewardBlacklist entries ending in * match by prefix.";
+        public java.util.Map<String, Integer> rankExp = new java.util.LinkedHashMap<>(java.util.Map.of());
+        public double guildExpShare = 0.10;
+        public List<String> rewardBlacklist = new ArrayList<>(List.of("tensura:hihiirokane*"));
+        public boolean postRequiresSameKingdom = true;
+        public int maxPostedPerPlayer = 3;
+        public int maxActivePerPlayer = 3;
+        public int maxAmount = 256;
+        public int boardHeight = 2;
+        public int boardSectionWidth = 3;
+
+        Bounties() {
+            rankExp.put("F", 10); rankExp.put("E", 20); rankExp.put("D", 40); rankExp.put("C", 80);
+            rankExp.put("B", 150); rankExp.put("A", 300); rankExp.put("S", 600);
+        }
+    }
+
     public static General general = new General();
+    public static Bounties bounties = new Bounties();
     public static Ranks ranks = new Ranks();
     public static Levels levels = new Levels();
 
@@ -107,6 +128,8 @@ public final class GuildConfig {
         general = read("general.json", General.class, new General());
         ranks = read("ranks.json", Ranks.class, new Ranks());
         levels = read("guild_levels.json", Levels.class, new Levels());
+        bounties = read("bounties.json", Bounties.class, new Bounties());
+        for (LevelDef d : levels.levels) if (d.boardSections <= 0) d.boardSections = 1;
         if (levels.levels == null || levels.levels.isEmpty()) levels.levels = Levels.defaults();
         if (general.guildNameMaxLength > GUILD_NAME_HARD_MAX || general.guildNameMaxLength < 1) general.guildNameMaxLength = GUILD_NAME_HARD_MAX;
         if (ranks.ranks == null || ranks.ranks.isEmpty()) ranks.ranks = Ranks.defaults();

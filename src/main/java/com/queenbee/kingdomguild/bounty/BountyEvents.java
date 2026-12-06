@@ -1,0 +1,106 @@
+package com.queenbee.kingdomguild.bounty;
+
+import com.queenbee.kingdomguild.GuildData;
+import com.queenbee.kingdomguild.GuildPermissions;
+import com.queenbee.kingdomguild.item.BountyPaperItem;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+import java.util.UUID;
+
+public final class BountyEvents {
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock e) {
+        if (e.getLevel().isClientSide()) {
+            // still cancel on the client so nothing else happens (doors, chests...) - the server decides the rest
+            return;
+        }
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        Level level = e.getLevel();
+        BountyData data = BountyData.get(p.server);
+        BountyData.Board board = data.boardAt(level.dimension().location(), e.getPos());
+        if (board == null) return;
+        e.setCanceled(true);
+        e.setCancellationResult(InteractionResult.SUCCESS);
+        if (e.getHand() != InteractionHand.MAIN_HAND) return;
+
+        ItemStack held = p.getMainHandItem();
+        if (BountyPaperItem.isPaper(held)) {
+            String st = BountyPaperItem.state(held);
+            if (BountyPaperItem.SIGNED.equals(st)) { BountyService.pin(p, board, held); return; }
+            if (BountyPaperItem.TAKEN.equals(st)) { returnToBoard(p, board, held); return; }
+        }
+        BountyService.openBoard(p, board);
+    }
+
+    /** A taken (not yet accepted) paper can be put back on its guild's board. */
+    private static void returnToBoard(ServerPlayer p, BountyData.Board board, ItemStack paper) {
+        BountyData data = BountyData.get(p.server);
+        UUID id = BountyPaperItem.bountyId(paper);
+        BountyData.Bounty b = id == null ? null : data.bounties.get(id);
+        if (b == null || !b.guild.equals(board.guild)) { p.sendSystemMessage(Component.literal("This paper belongs to another guild's board.").withStyle(ChatFormatting.RED)); return; }
+        if (data.onBoard(board.id).size() >= board.capacity()) { p.sendSystemMessage(Component.literal("This board is full.").withStyle(ChatFormatting.RED)); return; }
+        b.state = BountyData.State.OPEN;
+        b.board = board.id;
+        b.holder = null;
+        b.holderName = "";
+        data.setDirty();
+        paper.shrink(1);
+        p.sendSystemMessage(Component.literal("You put the bounty back on the board.").withStyle(ChatFormatting.YELLOW));
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onBreak(BlockEvent.BreakEvent e) {
+        if (!(e.getLevel() instanceof Level level) || level.isClientSide()) return;
+        if (!(e.getPlayer() instanceof ServerPlayer p)) return;
+        BountyData data = BountyData.get(p.server);
+        BountyData.Board board = data.boardAt(level.dimension().location(), e.getPos());
+        if (board == null) return;
+        if (!GuildPermissions.has(p, GuildPermissions.ADD)) {
+            e.setCanceled(true);
+            p.sendSystemMessage(Component.literal("This is a guild bounty board.").withStyle(ChatFormatting.RED));
+            return;
+        }
+        if (!p.isShiftKeyDown()) {
+            e.setCanceled(true);
+            p.sendSystemMessage(Component.literal("Sneak while breaking to remove this bounty board, or use /board remove.").withStyle(ChatFormatting.YELLOW));
+            return;
+        }
+        BountyService.removeBoard(p, board);
+    }
+
+    @SubscribeEvent
+    public static void onDeath(LivingDeathEvent e) {
+        if (e.getEntity().level().isClientSide()) return;
+        Entity src = e.getSource().getEntity();
+        if (src instanceof Projectile proj) src = proj.getOwner();
+        if (src instanceof ServerPlayer p) BountyService.onKill(p, e.getEntity().getType());
+    }
+
+    private static int tick;
+
+    @SubscribeEvent
+    public static void onTick(ServerTickEvent.Post e) {
+        if (++tick % 40 != 0) return;
+        for (ServerPlayer p : e.getServer().getPlayerList().getPlayers()) {
+            if (!BountyData.get(e.getServer()).heldBy(p.getUUID()).isEmpty()) BountyService.updateGather(p);
+            else BountyService.syncPapers(p);
+        }
+    }
+
+    private BountyEvents() {}
+}

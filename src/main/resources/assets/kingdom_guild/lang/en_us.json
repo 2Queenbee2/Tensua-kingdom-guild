@@ -1,4 +1,6 @@
 {
   "item.kingdom_guild.guild_card": "Guild Card",
-  "item.kingdom_guild.guild_seal": "Guild Seal"
+  "item.kingdom_guild.guild_seal": "Guild Seal",
+  "item.kingdom_guild.bounty_paper": "Bounty Paper",
+  "container.kingdom_guild.write_bounty": "Write a Bounty"
 }

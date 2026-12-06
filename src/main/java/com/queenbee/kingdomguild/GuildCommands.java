@@ -223,7 +223,7 @@ public final class GuildCommands {
         MutableComponent out = Component.literal("== " + g.name + " ==").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal("\nGuildmaster: " + g.masterName).withStyle(ChatFormatting.GRAY))
                 .append(Component.literal("\nLevel " + l.level + "  (" + (next < 0 ? g.exp + " guild EXP, max level" : g.exp + " / " + next + " guild EXP") + ")").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal("\nMembers: " + g.members.size() + " / " + l.maxMembers + "   Open bounties allowed: " + l.maxBounties).withStyle(ChatFormatting.GRAY));
+                .append(Component.literal("\nMembers: " + g.members.size() + " / " + l.maxMembers + "   Board sections: " + l.boardSections).withStyle(ChatFormatting.GRAY));
         c.getSource().sendSuccess(() -> out, false);
         return 1;
     }

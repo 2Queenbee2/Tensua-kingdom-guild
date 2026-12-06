@@ -18,14 +18,19 @@ public class KingdomGuild {
 
     public KingdomGuild(IEventBus modBus, ModContainer container) {
         ModItems.ITEMS.register(modBus);
+        ModMenus.MENUS.register(modBus);
         modBus.addListener(GuildNetwork::register);
         modBus.addListener(KingdomGuild::creativeTabs);
 
         GuildConfig.load();
-        NeoForge.EVENT_BUS.addListener((ServerStartingEvent e) -> GuildConfig.load());
+        NeoForge.EVENT_BUS.addListener((ServerStartingEvent e) -> { GuildConfig.load(); PartyChest.clear(); });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> PartyChest.clear());
         NeoForge.EVENT_BUS.addListener(GuildCommands::register);
         NeoForge.EVENT_BUS.addListener(GuildPermissions::register);
+        NeoForge.EVENT_BUS.addListener(PartyCommands::register);
+        NeoForge.EVENT_BUS.addListener(BoardCommands::register);
         NeoForge.EVENT_BUS.register(GuildEvents.class);
+        NeoForge.EVENT_BUS.register(com.queenbee.kingdomguild.bounty.BountyEvents.class);
     }
 
     private static void creativeTabs(BuildCreativeModeTabContentsEvent e) {
@@ -33,5 +38,6 @@ public class KingdomGuild {
             e.accept(ModItems.GUILD_SEAL.get());
             e.accept(ModItems.GUILD_CARD.get());
         }
+        if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) e.accept(ModItems.BOUNTY_PAPER.get());
     }
 }

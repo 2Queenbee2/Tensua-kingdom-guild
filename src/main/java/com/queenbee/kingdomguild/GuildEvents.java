@@ -108,7 +108,14 @@ public final class GuildEvents {
                 g.members.contains(sp.getUUID()), main != null && main.id.equals(g.id), sp.getUUID().equals(g.master),
                 licensed, GuildService.hasOwnCard(sp),
                 GuildService.feeText(GuildConfig.general.registrationFee),
-                GuildService.feeText(GuildConfig.general.replacementCardFee)));
+                GuildService.feeText(GuildConfig.general.replacementCardFee),
+                !com.queenbee.kingdomguild.bounty.BountyService.findPaper(sp, g.id, com.queenbee.kingdomguild.item.BountyPaperItem.TAKEN).isEmpty(),
+                !com.queenbee.kingdomguild.bounty.BountyService.findPaper(sp, g.id, com.queenbee.kingdomguild.item.BountyPaperItem.COMPLETE).isEmpty(),
+                !com.queenbee.kingdomguild.bounty.BountyService.findPaper(sp, g.id, com.queenbee.kingdomguild.item.BountyPaperItem.ACTIVE).isEmpty(),
+                com.queenbee.kingdomguild.bounty.BountyService.deliveryCount(sp),
+                data.partyOf(sp.getUUID()) != null,
+                data.partyOf(sp.getUUID()) != null && sp.getUUID().equals(data.partyOf(sp.getUUID()).leader),
+                data.partyOf(sp.getUUID()) != null && data.partyOf(sp.getUUID()).registered && g.id.equals(data.partyOf(sp.getUUID()).guild)));
     }
 
     // ---------- soulbound card ----------

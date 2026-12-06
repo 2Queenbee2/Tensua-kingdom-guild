@@ -1,0 +1,229 @@
+package com.queenbee.kingdomguild.bounty;
+
+import com.queenbee.kingdomguild.KingdomGuild;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.LongTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.saveddata.SavedData;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/** Bounty boards, bounties and items waiting to be collected. Stored in data/kingdom_guild_bounties.dat. */
+public class BountyData extends SavedData {
+
+    public enum Type { HUNT, GATHER }
+
+    /** OPEN = pinned on a board, TAKEN = a player holds the paper, ACTIVE = accepted at reception, COMPLETE = target reached. */
+    public enum State { OPEN, TAKEN, ACTIVE, COMPLETE }
+
+    public static class Board {
+        public UUID id;
+        public UUID guild;
+        public ResourceLocation dimension;
+        public int width, height;
+        public final Set<Long> blocks = new HashSet<>();
+
+        public int sections(int sectionWidth) { return Math.max(1, width / Math.max(1, sectionWidth)); }
+        public int capacity() { return blocks.size(); }
+
+        CompoundTag save() {
+            CompoundTag t = new CompoundTag();
+            t.putUUID("id", id);
+            t.putUUID("guild", guild);
+            t.putString("dim", dimension.toString());
+            t.putInt("w", width);
+            t.putInt("h", height);
+            ListTag l = new ListTag();
+            for (long b : blocks) l.add(LongTag.valueOf(b));
+            t.put("blocks", l);
+            return t;
+        }
+
+        static Board load(CompoundTag t) {
+            Board b = new Board();
+            b.id = t.getUUID("id");
+            b.guild = t.getUUID("guild");
+            b.dimension = ResourceLocation.parse(t.getString("dim"));
+            b.width = t.getInt("w");
+            b.height = t.getInt("h");
+            ListTag l = t.getList("blocks", Tag.TAG_LONG);
+            for (int i = 0; i < l.size(); i++) b.blocks.add(((LongTag) l.get(i)).getAsLong());
+            return b;
+        }
+    }
+
+    public static class Bounty {
+        public UUID id;
+        public UUID guild;
+        public UUID board;
+        public Type type;
+        public String target;       // entity id (hunt) or item id (gather)
+        public String targetName;
+        public int amount;
+        public String rank;
+        public ListTag rewards = new ListTag();   // saved ItemStacks
+        public String rewardText = "";
+        public UUID poster;
+        public String posterName = "";
+        public State state = State.OPEN;
+        public UUID holder;
+        public String holderName = "";
+        public UUID party;            // party the bounty was accepted for (shared kills and rewards)
+        public int progress;
+        public long created;
+
+        public String title() {
+            return (type == Type.HUNT ? "Hunt " : "Gather ") + amount + "x " + targetName;
+        }
+
+        CompoundTag save() {
+            CompoundTag t = new CompoundTag();
+            t.putUUID("id", id);
+            t.putUUID("guild", guild);
+            if (board != null) t.putUUID("board", board);
+            t.putString("type", type.name());
+            t.putString("target", target);
+            t.putString("targetName", targetName);
+            t.putInt("amount", amount);
+            t.putString("rank", rank);
+            t.put("rewards", rewards);
+            t.putString("rewardText", rewardText);
+            if (poster != null) t.putUUID("poster", poster);
+            t.putString("posterName", posterName);
+            t.putString("state", state.name());
+            if (holder != null) t.putUUID("holder", holder);
+            if (party != null) t.putUUID("party", party);
+            t.putString("holderName", holderName);
+            t.putInt("progress", progress);
+            t.putLong("created", created);
+            return t;
+        }
+
+        static Bounty load(CompoundTag t) {
+            Bounty b = new Bounty();
+            b.id = t.getUUID("id");
+            b.guild = t.getUUID("guild");
+            if (t.hasUUID("board")) b.board = t.getUUID("board");
+            b.type = Type.valueOf(t.getString("type"));
+            b.target = t.getString("target");
+            b.targetName = t.getString("targetName");
+            b.amount = t.getInt("amount");
+            b.rank = t.getString("rank");
+            b.rewards = t.getList("rewards", Tag.TAG_COMPOUND);
+            b.rewardText = t.getString("rewardText");
+            if (t.hasUUID("poster")) b.poster = t.getUUID("poster");
+            b.posterName = t.getString("posterName");
+            b.state = State.valueOf(t.getString("state"));
+            if (t.hasUUID("holder")) b.holder = t.getUUID("holder");
+            if (t.hasUUID("party")) b.party = t.getUUID("party");
+            b.holderName = t.getString("holderName");
+            b.progress = t.getInt("progress");
+            b.created = t.getLong("created");
+            return b;
+        }
+    }
+
+    public final Map<UUID, Board> boards = new HashMap<>();
+    public final Map<UUID, Bounty> bounties = new LinkedHashMap<>();
+    /** Items waiting for a player (gathered goods for posters, refunds). Collected at any receptionist. */
+    public final Map<UUID, ListTag> deliveries = new HashMap<>();
+
+    public static BountyData get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(
+                new SavedData.Factory<>(BountyData::new, BountyData::load, null), KingdomGuild.MODID + "_bounties");
+    }
+
+    public Board boardAt(ResourceLocation dim, BlockPos pos) {
+        long key = pos.asLong();
+        for (Board b : boards.values()) if (b.dimension.equals(dim) && b.blocks.contains(key)) return b;
+        return null;
+    }
+
+    public List<Board> boardsOf(UUID guild) {
+        List<Board> l = new ArrayList<>();
+        for (Board b : boards.values()) if (b.guild.equals(guild)) l.add(b);
+        return l;
+    }
+
+    public List<Bounty> onBoard(UUID board) {
+        List<Bounty> l = new ArrayList<>();
+        for (Bounty b : bounties.values()) if (b.state == State.OPEN && board.equals(b.board)) l.add(b);
+        return l;
+    }
+
+    public int countForGuild(UUID guild) {
+        int n = 0;
+        for (Bounty b : bounties.values()) if (b.guild.equals(guild)) n++;
+        return n;
+    }
+
+    public int countPostedBy(UUID player) {
+        int n = 0;
+        for (Bounty b : bounties.values()) if (player.equals(b.poster)) n++;
+        return n;
+    }
+
+    public List<Bounty> heldBy(UUID player) {
+        List<Bounty> l = new ArrayList<>();
+        for (Bounty b : bounties.values()) if (player.equals(b.holder) && (b.state == State.ACTIVE || b.state == State.COMPLETE)) l.add(b);
+        return l;
+    }
+
+    /** Accepted bounties this player works on: their own, plus their party's. */
+    public List<Bounty> activeFor(UUID player, UUID party) {
+        List<Bounty> l = new ArrayList<>();
+        for (Bounty b : bounties.values()) {
+            if (b.state != State.ACTIVE && b.state != State.COMPLETE) continue;
+            if (player.equals(b.holder) || (party != null && party.equals(b.party))) l.add(b);
+        }
+        return l;
+    }
+
+    public void addDelivery(UUID player, Tag stack) {
+        deliveries.computeIfAbsent(player, k -> new ListTag()).add(stack);
+        setDirty();
+    }
+
+    public static BountyData load(CompoundTag tag, HolderLookup.Provider provider) {
+        BountyData d = new BountyData();
+        ListTag bl = tag.getList("boards", Tag.TAG_COMPOUND);
+        for (int i = 0; i < bl.size(); i++) {
+            try { Board b = Board.load(bl.getCompound(i)); d.boards.put(b.id, b); } catch (Exception ignored) {}
+        }
+        ListTag bo = tag.getList("bounties", Tag.TAG_COMPOUND);
+        for (int i = 0; i < bo.size(); i++) {
+            try { Bounty b = Bounty.load(bo.getCompound(i)); d.bounties.put(b.id, b); } catch (Exception ignored) {}
+        }
+        CompoundTag dl = tag.getCompound("deliveries");
+        for (String k : dl.getAllKeys()) {
+            try { d.deliveries.put(UUID.fromString(k), dl.getList(k, Tag.TAG_COMPOUND)); } catch (Exception ignored) {}
+        }
+        return d;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
+        ListTag bl = new ListTag();
+        for (Board b : boards.values()) bl.add(b.save());
+        tag.put("boards", bl);
+        ListTag bo = new ListTag();
+        for (Bounty b : bounties.values()) bo.add(b.save());
+        tag.put("bounties", bo);
+        CompoundTag dl = new CompoundTag();
+        deliveries.forEach((k, v) -> { if (!v.isEmpty()) dl.put(k.toString(), v); });
+        tag.put("deliveries", dl);
+        return tag;
+    }
+}
