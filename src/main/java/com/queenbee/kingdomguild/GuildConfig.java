@@ -131,7 +131,7 @@ public final class GuildConfig {
         public String dimension = "";
         public double[] playerSpawn;      // x, y, z
         public double[] bossSpawn;        // x, y, z
-        public String npcMessage = "";    // what the receptionist says on the trial screen ({fee}, {time}, {exp} are filled in)
+        public String npcMessage = "";    // what the receptionist says on the trial screen ({fee}, {time}, {exp}, {founder}, {guild} are filled in)
         public int guildExpReward;        // guild EXP for the guild the trial was taken at, when passed
         public Trial() {}
         Trial(int exp, int guildExp, String msg) { requiredExp = exp; guildExpReward = guildExp; npcMessage = msg; }
@@ -143,10 +143,10 @@ public final class GuildConfig {
         public java.util.Map<String, Trial> trials = new java.util.LinkedHashMap<>();
         Trials() {
             trials.put("SS", new Trial(10000, 2000, "So, you wish to stand among the SS rank. Few gods have tried, fewer still have returned. "
-                    + "In the trial arena a champion awaits. Face it alone and defeat it within {time} minutes. "
+                    + "In the trial arena, the one who founded this guild will face you: {founder}. Defeat them alone within {time} minutes. "
                     + "Fall, flee or run out of time, and you must wait before trying again. The fee is {fee}."));
             trials.put("SSS", new Trial(20000, 5000, "The SSS trial... I haven't opened that gate in a long time. "
-                    + "What waits beyond it was never meant to be beaten. Defeat it alone within {time} minutes, and your name will be known across every kingdom. "
+                    + "{founder} will meet you there at full strength, holding nothing back. Defeat them alone within {time} minutes, and your name will be known across every kingdom. "
                     + "The fee is {fee}. Are you certain?"));
         }
     }

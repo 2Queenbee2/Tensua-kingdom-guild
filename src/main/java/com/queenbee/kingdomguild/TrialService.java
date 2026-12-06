@@ -109,7 +109,10 @@ public final class TrialService {
         if (rank == null) { p.sendSystemMessage(Component.literal("You have already passed every trial.").withStyle(ChatFormatting.GOLD)); return; }
         GuildConfig.Trial t = GuildConfig.trials.trials.get(rank);
         String fee = t == null ? "Free" : GuildService.feeText(t.fee);
+        GuildData.Guild here = GuildData.get(p.server).guild(GuildEvents.recentGuild(p));
         String msg = t == null ? "" : t.npcMessage
+                .replace("{founder}", here == null ? "the guild's founder" : founderName(here))
+                .replace("{guild}", here == null ? "this guild" : here.name)
                 .replace("{fee}", fee)
                 .replace("{time}", String.valueOf(Math.max(1, t.timeLimitSeconds / 60)))
                 .replace("{exp}", String.valueOf(t.requiredExp));
@@ -139,7 +142,10 @@ public final class TrialService {
         Vec3 backPos = p.position();
         p.teleportTo(arena, t.playerSpawn[0], t.playerSpawn[1], t.playerSpawn[2], p.getYRot(), p.getXRot());
 
+        GuildData.Guild guild = GuildData.get(p.server).guild(GuildEvents.recentGuild(p));
+        if (guild == null) { p.sendSystemMessage(red("Take the trial at a guild receptionist.")); refund(p, t); return; }
         Entity boss = spawnBoss(arena, t);
+        if (boss != null) dressAsFounder(boss, guild);
         if (boss == null) {
             p.teleportTo(p.server.getLevel(backDim), backPos.x, backPos.y, backPos.z, p.getYRot(), p.getXRot());
             p.sendSystemMessage(red("The trial opponent couldn't be summoned (check the clone name and tab). Your fee was returned."));
@@ -147,9 +153,9 @@ public final class TrialService {
             return;
         }
         ACTIVE.put(rank, new Active(p.getUUID(), rank, boss.getUUID(), System.currentTimeMillis() + t.timeLimitSeconds * 1000L, backDim, backPos,
-                GuildEvents.recentGuild(p)));
+                guild.id));
         title(p, Component.literal(rank + " Trial").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                Component.literal("Defeat " + boss.getName().getString() + " within " + (t.timeLimitSeconds / 60) + " minutes").withStyle(ChatFormatting.YELLOW));
+                Component.literal("Defeat " + founderName(guild) + ", Guildmaster of " + guild.name + ", within " + (t.timeLimitSeconds / 60) + " minutes").withStyle(ChatFormatting.YELLOW));
         KingdomGuild.LOG.info("{} started the {} trial", p.getGameProfile().getName(), rank);
     }
 
@@ -178,6 +184,30 @@ public final class TrialService {
             }
         }
         return null;
+    }
+
+    /** Name of the player the guild's trial opponent is modelled on: its founder (older guilds: the guildmaster). */
+    public static String founderName(GuildData.Guild g) {
+        return g.founderName != null && !g.founderName.isBlank() ? g.founderName : g.masterName;
+    }
+
+    /** Gives the spawned CNPC the founder's skin and name through CustomNPCs' API (by reflection, so CNPC stays optional). */
+    private static void dressAsFounder(Entity boss, GuildData.Guild g) {
+        String name = founderName(g);
+        if (name == null || name.isBlank()) return;
+        try {
+            Class<?> apiClass = Class.forName("noppes.npcs.api.NpcAPI");
+            Object api = apiClass.getMethod("Instance").invoke(null);
+            Object npc = apiClass.getMethod("getIEntity", Entity.class).invoke(api, boss);
+            Object display = npc.getClass().getMethod("getDisplay").invoke(npc);
+            display.getClass().getMethod("setName", String.class).invoke(display, name);
+            display.getClass().getMethod("setTitle", String.class).invoke(display, "Guildmaster of " + g.name);
+            display.getClass().getMethod("setSkinPlayer", String.class).invoke(display, name);
+            try { npc.getClass().getMethod("updateClient").invoke(npc); } catch (NoSuchMethodException ignored) {}
+        } catch (Throwable e) {
+            KingdomGuild.LOG.warn("Couldn't give the trial opponent {}'s look: {}", name, e.toString());
+            boss.setCustomName(Component.literal(name));
+        }
     }
 
     // ---------- end ----------

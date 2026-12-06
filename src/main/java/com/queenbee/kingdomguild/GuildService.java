@@ -395,6 +395,8 @@ public final class GuildService {
         g.name = name;
         g.master = p.getUUID();
         g.masterName = p.getGameProfile().getName();
+        g.founder = p.getUUID();
+        g.founderName = p.getGameProfile().getName();
         g.kingdom = k.map(KingdomsBridge.KingdomInfo::id).orElse(null);
         g.created = System.currentTimeMillis();
         g.members.add(p.getUUID());

@@ -67,6 +67,8 @@ public class GuildData extends SavedData {
         public String name;
         public UUID master;
         public String masterName = "";
+        public UUID founder;              // the player who founded it (the trial opponent wears their skin)
+        public String founderName = "";
         public UUID kingdom;            // kingdom the founder belonged to (may be null)
         public int exp;
         public long created;
@@ -79,6 +81,8 @@ public class GuildData extends SavedData {
             t.putString("name", name);
             if (master != null) t.putUUID("master", master);
             t.putString("masterName", masterName);
+            if (founder != null) t.putUUID("founder", founder);
+            t.putString("founderName", founderName);
             if (kingdom != null) t.putUUID("kingdom", kingdom);
             t.putInt("exp", exp);
             t.putLong("created", created);
@@ -95,6 +99,8 @@ public class GuildData extends SavedData {
             g.name = t.getString("name");
             if (t.hasUUID("master")) g.master = t.getUUID("master");
             g.masterName = t.getString("masterName");
+            if (t.hasUUID("founder")) g.founder = t.getUUID("founder");
+            g.founderName = t.getString("founderName");
             if (t.hasUUID("kingdom")) g.kingdom = t.getUUID("kingdom");
             g.exp = t.getInt("exp");
             g.created = t.getLong("created");
