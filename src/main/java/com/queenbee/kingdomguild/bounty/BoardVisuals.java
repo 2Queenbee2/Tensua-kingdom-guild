@@ -115,7 +115,7 @@ public final class BoardVisuals {
             BlockPos at = wall.relative(face);
             if (!level.getBlockState(at).canBeReplaced()) continue; // something is in front of that block
             ItemFrame frame = new ItemFrame(level, at, face);
-            frame.setItem(note(bo), false);
+            frame.setItem(note(bo, bo.slot), false);
             CompoundTag t = frame.saveWithoutId(new CompoundTag());
             t.putBoolean("Fixed", true);
             t.putBoolean("Invisible", true);
@@ -127,18 +127,20 @@ public final class BoardVisuals {
         }
     }
 
-    /** The paper shown in the frame; its name is the bounty, its wax seal is the rank colour. */
-    private static ItemStack note(BountyData.Bounty bo) {
+    public static final int NOTE_DESIGNS = 5;
+
+    /** The paper shown in the frame: its name is the bounty; the design cycles with the wall block so boards look varied. */
+    private static ItemStack note(BountyData.Bounty bo, int slot) {
         ItemStack s = new ItemStack(ModItems.PINNED_BOUNTY.get());
         s.set(DataComponents.CUSTOM_NAME, Component.literal(bo.title() + "  [" + bo.rank + "]").withStyle(st -> st.withItalic(false)));
         CompoundTag d = new CompoundTag();
-        d.putInt("rank", Math.max(0, BountyService.rankIndex(bo.rank)));
+        d.putInt("variant", Math.floorMod(slot, NOTE_DESIGNS));
         s.set(DataComponents.CUSTOM_DATA, CustomData.of(d));
         return s;
     }
 
-    public static int rankOf(ItemStack s) {
-        return s.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getInt("rank");
+    public static int variantOf(ItemStack s) {
+        return s.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getInt("variant");
     }
 
     private BoardVisuals() {}

@@ -1,44 +1,32 @@
 {
-  "parent": "minecraft:item/generated",
+  "parent": "kingdom_guild:item/pinned_bounty_base",
   "textures": {
-    "layer0": "kingdom_guild:item/pinned_bounty_f"
+    "layer0": "kingdom_guild:item/pinned_bounty_0"
   },
   "overrides": [
     {
       "predicate": {
-        "kingdom_guild:rank": 0.1
+        "kingdom_guild:variant": 0.1
       },
-      "model": "kingdom_guild:item/pinned_bounty_e"
+      "model": "kingdom_guild:item/pinned_bounty_1"
     },
     {
       "predicate": {
-        "kingdom_guild:rank": 0.2
+        "kingdom_guild:variant": 0.2
       },
-      "model": "kingdom_guild:item/pinned_bounty_d"
+      "model": "kingdom_guild:item/pinned_bounty_2"
     },
     {
       "predicate": {
-        "kingdom_guild:rank": 0.3
+        "kingdom_guild:variant": 0.3
       },
-      "model": "kingdom_guild:item/pinned_bounty_c"
+      "model": "kingdom_guild:item/pinned_bounty_3"
     },
     {
       "predicate": {
-        "kingdom_guild:rank": 0.4
+        "kingdom_guild:variant": 0.4
       },
-      "model": "kingdom_guild:item/pinned_bounty_b"
-    },
-    {
-      "predicate": {
-        "kingdom_guild:rank": 0.5
-      },
-      "model": "kingdom_guild:item/pinned_bounty_a"
-    },
-    {
-      "predicate": {
-        "kingdom_guild:rank": 0.6
-      },
-      "model": "kingdom_guild:item/pinned_bounty_s"
+      "model": "kingdom_guild:item/pinned_bounty_4"
     }
   ]
 }

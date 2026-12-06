@@ -1,0 +1,6 @@
+{
+  "parent": "kingdom_guild:item/pinned_bounty_base",
+  "textures": {
+    "layer0": "kingdom_guild:item/pinned_bounty_2"
+  }
+}

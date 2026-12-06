@@ -22,8 +22,8 @@ public final class ClientSetup {
                 ResourceLocation.fromNamespaceAndPath(KingdomGuild.MODID, "paper"),
                 (stack, level, entity, seed) -> com.queenbee.kingdomguild.item.BountyPaperItem.modelState(stack)));
         e.enqueueWork(() -> ItemProperties.register(ModItems.PINNED_BOUNTY.get(),
-                ResourceLocation.fromNamespaceAndPath(KingdomGuild.MODID, "rank"),
-                (stack, level, entity, seed) -> com.queenbee.kingdomguild.bounty.BoardVisuals.rankOf(stack) / 10f));
+                ResourceLocation.fromNamespaceAndPath(KingdomGuild.MODID, "variant"),
+                (stack, level, entity, seed) -> com.queenbee.kingdomguild.bounty.BoardVisuals.variantOf(stack) / 10f));
     }
 
     @SubscribeEvent
