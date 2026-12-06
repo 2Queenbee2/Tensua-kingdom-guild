@@ -69,6 +69,7 @@ public final class TrialService {
             return "You can retry the " + rank + " trial in " + h + " hour(s).";
         }
         if (ACTIVE.containsKey(rank)) return "Someone is taking the " + rank + " trial right now. Try again soon.";
+        if (p.isCreative() || p.isSpectator()) return "Trials must be fought in survival.";
         return null;
     }
 
@@ -283,6 +284,7 @@ public final class TrialService {
                 double dist = p.position().distanceTo(new Vec3(t.bossSpawn[0], t.bossSpawn[1], t.bossSpawn[2]));
                 if (wrongDim || dist > t.arenaRadius) { finish(server, a, false, "you left the arena"); continue; }
             }
+            if (!a.test() && (p.isCreative() || p.isSpectator())) { finish(server, a, false, "you left survival mode"); continue; }
             long left = (a.endsAt() - now) / 1000;
             if (left == 60 || left == 30 || left == 10) p.sendSystemMessage(Component.literal(left + " seconds left!").withStyle(ChatFormatting.YELLOW));
         }

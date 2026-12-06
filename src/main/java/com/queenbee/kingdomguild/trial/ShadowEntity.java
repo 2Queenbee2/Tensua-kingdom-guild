@@ -277,7 +277,15 @@ public class ShadowEntity extends Monster {
         FightLikeThem(ShadowEntity s) { this.s = s; setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP)); }
 
         @Override public boolean canUse() { return s.foe() != null; }
-        @Override public void start() { s.setAggressive(true); }
+        private long globalSkillReady;
+
+        @Override public void start() {
+            s.setAggressive(true);
+            // no nuke on the first second: skills come online one by one after a short opening
+            long now = s.level().getGameTime();
+            for (int i = 0; i < s.nextUse.size(); i++) s.nextUse.set(i, Math.max(s.nextUse.get(i), now + 80 + i * 50L + s.getRandom().nextInt(40)));
+            globalSkillReady = now + 80;
+        }
         @Override public boolean canContinueToUse() { return s.foe() != null; }
         @Override public boolean requiresUpdateEveryTick() { return true; }
 
@@ -322,7 +330,7 @@ public class ShadowEntity extends Monster {
 
             // skills: used at the range, health and pace the player used them
             long now = s.level().getGameTime();
-            for (int i = 0; i < s.skills.size(); i++) {
+            for (int i = 0; i < s.skills.size() && now >= globalSkillReady; i++) {
                 if (now < s.nextUse.get(i)) continue;
                 String id = s.skills.get(i);
                 int mode = s.modes.get(i);
@@ -336,7 +344,8 @@ public class ShadowEntity extends Monster {
                 faceNow(t);
                 if (ShadowSkills.press(s, id, mode)) {
                     double gap = u == null ? 8 : u.avgGapSeconds();
-                    s.nextUse.set(i, now + (long) (Math.min(6, Math.max(1.5, gap)) * 20 * (0.8 + s.getRandom().nextDouble() * 0.4)));
+                    s.nextUse.set(i, now + (long) (Math.min(8, Math.max(4, gap)) * 20 * (0.8 + s.getRandom().nextDouble() * 0.4)));
+                    globalSkillReady = now + 60;   // at most one skill every 3 seconds
                     int max = ShadowSkills.maxHeld(s, id);
                     if (max > 0) { held = id; heldMode = mode; heldTicks = Math.min(max, 15 + s.getRandom().nextInt(25)); }
                     return;
