@@ -5,19 +5,26 @@ import com.queenbee.kingdomguild.KingdomGuild;
 import com.queenbee.kingdomguild.network.OpenCardPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
-/** Full-screen Guild Card: painted card texture with the holder's face, details, rank seal and EXP bar. */
+/**
+ * Guild Card screen drawn over QueenBee's card art (textures/gui/guild_card.png, 768x500).
+ * All positions below are in "art pixels" of the 1506x981 master image and are scaled to the screen.
+ */
 public class GuildCardScreen extends Screen {
     private static final ResourceLocation CARD = ResourceLocation.fromNamespaceAndPath(KingdomGuild.MODID, "textures/gui/guild_card.png");
-    private static final ResourceLocation SEAL = ResourceLocation.fromNamespaceAndPath(KingdomGuild.MODID, "textures/gui/rank_seal.png");
-    private static final int W = 256, H = 160;
-    private static final int GOLD = 0xFFE8C46A, MUTED = 0xFFAA9BBE, WHITE = 0xFFFFFFFF, INK = 0xFF140F28;
+    private static final int ART_W = 1506, ART_H = 981, TEX_W = 768, TEX_H = 500;
+
+    private static final int INK = 0xFF3C2414;      // dark brown text on parchment
+    private static final int INK_SOFT = 0xFF7A5A3C;
+    private static final int CREAM = 0xFFF2E3BE;    // text on the navy banner
 
     private final OpenCardPayload card;
+    private int left, top;
+    private float s;    // gui units per art pixel
 
     public GuildCardScreen(OpenCardPayload card) {
         super(Component.literal("Guild Card"));
@@ -25,65 +32,92 @@ public class GuildCardScreen extends Screen {
     }
 
     @Override
+    protected void init() {
+        float w = Math.min(400f, width - 16f);
+        float h = w * ART_H / ART_W;
+        if (h > height - 24f) { h = height - 24f; w = h * ART_W / ART_H; }
+        s = w / ART_W;
+        left = (int) ((width - w) / 2);
+        top = (int) ((height - h) / 2);
+    }
+
+    private int ax(float artX) { return left + Math.round(artX * s); }
+    private int ay(float artY) { return top + Math.round(artY * s); }
+
+    @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
-        int x = (width - W) / 2, y = (height - H) / 2;
-        int rgb = card.rankColor() & 0xFFFFFF;
-        int accent = 0xFF000000 | rgb;
+        int w = Math.round(ART_W * s), h = Math.round(ART_H * s);
 
         RenderSystem.enableBlend();
-        g.blit(CARD, x, y, W, H, 0, 0, 512, 320, 512, 320);
+        g.blit(CARD, left, top, w, h, 0, 0, TEX_W, TEX_H, TEX_W, TEX_H);
 
-        // header
-        drawScaledCentered(g, fit(card.guild().toUpperCase(), 150), x + W / 2, y + 16, 1.25f, GOLD, true);
-        g.drawCenteredString(font, "ADVENTURER LICENSE", x + W / 2, y + 33, MUTED);
-
-        // holder's face in the photo frame
+        // player model in the portrait frame
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) PlayerFaceRenderer.draw(g, mc.player.getSkin(), x + 20, y + 48, 44);
-
-        // details
-        g.drawString(font, "NAME", x + 80, y + 46, MUTED, false);
-        g.drawString(font, fit(card.name(), 90), x + 80, y + 56, WHITE, true);
-        g.drawString(font, "KINGDOM", x + 80, y + 74, MUTED, false);
-        g.drawString(font, fit(card.kingdom(), 90), x + 80, y + 84, WHITE, true);
-
-        // rank seal tinted with the rank colour
-        g.setColor(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1f);
-        g.blit(SEAL, x + 178, y + 40, 64, 64, 0, 0, 128, 128, 128, 128);
-        g.setColor(1f, 1f, 1f, 1f);
-        String rank = card.rank();
-        float scale = rank.length() <= 1 ? 3.5f : rank.length() == 2 ? 2.6f : 1.9f;
-        drawScaledCentered(g, rank, x + 210, y + 72 - (int) (4.5f * scale), scale, INK, false);
-        g.drawCenteredString(font, "RANK", x + 210, y + 108, MUTED);
-
-        // EXP
-        boolean max = card.nextExp() < 0;
-        String exp = max ? card.exp() + " EXP" : card.exp() + " / " + card.nextExp() + " EXP";
-        g.drawString(font, exp, x + 16, y + 113, 0xFFE1D7F0, true);
-        String next = max ? "Max EXP rank" : "Next: " + card.nextRank();
-        g.drawString(font, next, x + 240 - font.width(next), y + 113, MUTED, false);
-        float pct = max || card.nextExp() <= 0 ? 1f : Math.min(1f, card.exp() / (float) card.nextExp());
-        int fill = (int) (220 * pct);
-        if (fill > 0) {
-            g.fill(x + 18, y + 126, x + 18 + fill, y + 132, accent);
-            g.fill(x + 18, y + 126, x + 18 + fill, y + 127, 0x40FFFFFF); // highlight
+        if (mc.player != null) {
+            int x1 = ax(110), y1 = ay(92), x2 = ax(452), y2 = ay(482);
+            int scale = Math.max(10, Math.round((y2 - y1) / 2.25f));
+            InventoryScreen.renderEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, scale, 0.0625f, mouseX, mouseY, mc.player);
         }
 
-        g.drawCenteredString(font, "Soulbound to its holder", x + W / 2, y + 147, MUTED);
-        g.drawCenteredString(font, "Press Esc to close", x + W / 2, y + H + 6, 0xFF8A8A8A);
+        // player name (parchment bar, after the person icon)
+        float nameScale = fitScale(card.name(), 1.7f, 690 * s);
+        text(g, card.name(), ax(650), ay(78), nameScale, INK, false, false);
+
+        // guild name centred in the navy banner
+        float guildScale = fitScale(card.guild(), 2.2f, 450 * s);
+        text(g, card.guild(), ax(1062), ay(264), guildScale, CREAM, true, true);
+
+        // rank after the painted "Rank:"
+        int rankColor = 0xFF000000 | (card.rankColor() & 0xFFFFFF);
+        outlined(g, card.rank(), ax(940), ay(459), card.rank().length() > 2 ? 2.0f : 2.4f, rankColor);
+
+        // EXP bar
+        boolean max = card.nextExp() < 0;
+        float pct = max || card.nextExp() <= 0 ? 1f : Math.min(1f, card.exp() / (float) card.nextExp());
+        int bx1 = ax(592), by1 = ay(523), bx2 = ax(1197), by2 = ay(549);
+        int fill = Math.round((bx2 - bx1) * pct);
+        if (fill > 0) {
+            g.fill(bx1, by1, bx1 + fill, by2, rankColor);
+            g.fill(bx1, by1, bx1 + fill, by1 + Math.max(1, (by2 - by1) / 3), 0x38FFFFFF);
+        }
+        String exp = max ? card.exp() + " EXP" : card.exp() + " / " + card.nextExp() + " EXP";
+        float expScale = Math.min(1f, (by2 - by1 + 2) / 9f);
+        text(g, exp, (bx1 + bx2) / 2, (by1 + by2) / 2, expScale, 0xFFFFFFFF, true, true);
+        String next = max ? "MAX" : "Next: " + card.nextRank();
+        text(g, next, ax(1236), ay(543), fitScale(next, 1.1f, 200 * s), INK, false, false);
+
+        // currently on quest (filled in by the bounty board)
+        text(g, "No active quest", ax(110), ay(770), 1.3f, INK_SOFT, false, false);
+        text(g, "Take a bounty from a Bounty Board to see it here.", ax(110), ay(830), fitScale("Take a bounty from a Bounty Board to see it here.", 1f, 1100 * s), INK_SOFT, false, false);
+
+        g.drawCenteredString(font, "Press Esc to close", width / 2, top + h + 4, 0xFF9A9A9A);
     }
 
-    private String fit(String s, int maxWidth) {
-        if (font.width(s) <= maxWidth) return s;
-        return font.plainSubstrByWidth(s, maxWidth - font.width("...")) + "...";
+    /** Largest scale up to max at which s fits in maxWidth gui units. */
+    private float fitScale(String str, float max, float maxWidth) {
+        int w = Math.max(1, font.width(str));
+        return Math.min(max, maxWidth / w);
     }
 
-    private void drawScaledCentered(GuiGraphics g, String s, int cx, int y, float scale, int color, boolean shadow) {
+    /** Draws text with its left edge (or centre) at x and its vertical centre at cy. */
+    private void text(GuiGraphics g, String str, int x, int cy, float scale, int color, boolean centered, boolean shadow) {
         g.pose().pushPose();
-        g.pose().translate(cx, y, 0);
+        g.pose().translate(x, cy - 4 * scale, 0);
         g.pose().scale(scale, scale, 1f);
-        g.drawString(font, s, -font.width(s) / 2, 0, color, shadow);
+        int dx = centered ? -font.width(str) / 2 : 0;
+        g.drawString(font, str, dx, 0, color, shadow);
+        g.pose().popPose();
+    }
+
+    /** Coloured text with a dark outline so light rank colours stay readable on parchment. */
+    private void outlined(GuiGraphics g, String str, int x, int cy, float scale, int color) {
+        g.pose().pushPose();
+        g.pose().translate(x, cy - 4 * scale, 0);
+        g.pose().scale(scale, scale, 1f);
+        int[][] offs = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+        for (int[] o : offs) g.drawString(font, str, o[0], o[1], 0xFF2A1A10, false);
+        g.drawString(font, str, 0, 0, color, false);
         g.pose().popPose();
     }
 
