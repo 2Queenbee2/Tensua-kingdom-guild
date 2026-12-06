@@ -59,8 +59,10 @@ public class GuildCardScreen extends Screen {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
             int x1 = ax(110), y1 = ay(92), x2 = ax(452), y2 = ay(482);
-            int scale = Math.max(10, Math.round((y2 - y1) / 2.25f));
-            InventoryScreen.renderEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, scale, 0.0625f, mouseX, mouseY, mc.player);
+            int scale = Math.max(10, Math.round((y2 - y1) / 1.95f));
+            // look straight ahead: pretend the mouse sits level with the model's eyes
+            float lookX = (x1 + x2) / 2f, lookY = y1 + (y2 - y1) * 0.30f;
+            InventoryScreen.renderEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, scale, 0.0625f, lookX, lookY, mc.player);
         }
 
         // player name (parchment bar, after the person icon)
@@ -119,9 +121,19 @@ public class GuildCardScreen extends Screen {
         g.pose().pushPose();
         g.pose().translate(x, cy - 4 * scale, 0);
         g.pose().scale(scale, scale, 1f);
-        int[][] offs = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
-        for (int[] o : offs) g.drawString(font, str, o[0], o[1], 0xFF2A1A10, false);
+        // thin outline: offsets shrink with the scale so it stays about one screen pixel wide
+        float o = Math.max(0.35f, 0.9f / scale);
+        float[][] offs = {{-o, 0}, {o, 0}, {0, -o}, {0, o}};
+        for (float[] f : offs) {
+            g.pose().pushPose();
+            g.pose().translate(f[0], f[1], 0);
+            g.drawString(font, str, 0, 0, 0xFF2A1A10, false);
+            g.pose().popPose();
+        }
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 0.1f);
         g.drawString(font, str, 0, 0, color, false);
+        g.pose().popPose();
         g.pose().popPose();
     }
 
