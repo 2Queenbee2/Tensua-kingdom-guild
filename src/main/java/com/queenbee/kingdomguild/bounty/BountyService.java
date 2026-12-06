@@ -60,10 +60,47 @@ public final class BountyService {
         return Optional.empty();
     }
 
+    /** Real creatures only: living entity types (they have attributes), not spells, projectiles or effects. */
+    public static boolean isCreature(EntityType<?> t) {
+        if (t == EntityType.PLAYER) return false;
+        try {
+            @SuppressWarnings("unchecked")
+            EntityType<? extends net.minecraft.world.entity.LivingEntity> lt = (EntityType<? extends net.minecraft.world.entity.LivingEntity>) t;
+            return net.minecraft.world.entity.ai.attributes.DefaultAttributes.hasSupplier(lt);
+        } catch (ClassCastException e) {
+            return false;
+        }
+    }
+
     public static Optional<EntityType<?>> resolveEntity(String raw) {
+        String in = raw.trim().toLowerCase(Locale.ROOT).replace(' ', '_');
+        if (!in.contains(":")) {
+            // prefer a creature with that name in any namespace (minecraft, tensura, then addons)
+            for (String ns : List.of("minecraft", "tensura")) {
+                ResourceLocation id = ResourceLocation.tryParse(ns + ":" + in);
+                if (id != null && BuiltInRegistries.ENTITY_TYPE.containsKey(id) && isCreature(BuiltInRegistries.ENTITY_TYPE.get(id)))
+                    return Optional.of(BuiltInRegistries.ENTITY_TYPE.get(id));
+            }
+            for (ResourceLocation id : BuiltInRegistries.ENTITY_TYPE.keySet()) {
+                EntityType<?> t = BuiltInRegistries.ENTITY_TYPE.get(id);
+                if (id.getPath().equals(in) && isCreature(t)) return Optional.of(t);
+            }
+            return Optional.empty();
+        }
         return lookup(raw, BuiltInRegistries.ENTITY_TYPE::containsKey, BuiltInRegistries.ENTITY_TYPE.keySet())
                 .map(BuiltInRegistries.ENTITY_TYPE::get)
-                .filter(t -> t != EntityType.PLAYER);
+                .filter(BountyService::isCreature);
+    }
+
+    /** "tensura:black_spider" -> "Black Spider" (used where the server can't translate mod names). */
+    public static String pretty(ResourceLocation id) {
+        StringBuilder b = new StringBuilder();
+        for (String w : id.getPath().split("_")) {
+            if (w.isEmpty()) continue;
+            if (b.length() > 0) b.append(' ');
+            b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+        }
+        return b.toString();
     }
 
     public static Optional<Item> resolveItem(String raw) {
@@ -94,17 +131,21 @@ public final class BountyService {
             return;
         }
         BountyData.Type t = type == 1 ? BountyData.Type.GATHER : BountyData.Type.HUNT;
-        String targetId, targetName;
+        String targetId, targetName, targetKey;
         if (t == BountyData.Type.HUNT) {
             Optional<EntityType<?>> e = resolveEntity(target);
-            if (e.isEmpty()) { p.sendSystemMessage(red("Unknown creature \"" + target + "\". Try a name like zombie or tensura:goblin.")); return; }
-            targetId = BuiltInRegistries.ENTITY_TYPE.getKey(e.get()).toString();
-            targetName = e.get().getDescription().getString();
+            if (e.isEmpty()) { p.sendSystemMessage(red("Unknown creature \"" + target + "\". Pick one from the suggestions, e.g. goblin or direwolf.")); return; }
+            ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(e.get());
+            targetId = key.toString();
+            targetName = pretty(key);
+            targetKey = e.get().getDescriptionId();
         } else {
             Optional<Item> i = resolveItem(target);
-            if (i.isEmpty()) { p.sendSystemMessage(red("Unknown item \"" + target + "\". Try a name like iron_ingot.")); return; }
-            targetId = BuiltInRegistries.ITEM.getKey(i.get()).toString();
-            targetName = i.get().getDescription().getString();
+            if (i.isEmpty()) { p.sendSystemMessage(red("Unknown item \"" + target + "\". Pick one from the suggestions, e.g. iron_ingot.")); return; }
+            ResourceLocation key = BuiltInRegistries.ITEM.getKey(i.get());
+            targetId = key.toString();
+            targetName = pretty(key);
+            targetKey = i.get().getDescriptionId();
         }
         int max = GuildConfig.bounties.maxAmount;
         if (amount < 1 || amount > max) { p.sendSystemMessage(red("Amount must be 1-" + max + ".")); return; }
@@ -134,6 +175,7 @@ public final class BountyService {
         d.putString("type", t.name());
         d.putString("target", targetId);
         d.putString("targetName", targetName);
+        d.putString("targetKey", targetKey);
         d.putInt("amount", amount);
         d.putString("rank", rank.toUpperCase(Locale.ROOT));
         d.put("rewards", rewards);
@@ -240,6 +282,7 @@ public final class BountyService {
         b.type = BountyData.Type.valueOf(d.getString("type"));
         b.target = d.getString("target");
         b.targetName = d.getString("targetName");
+        b.targetKey = d.getString("targetKey");
         b.amount = d.getInt("amount");
         b.rank = d.getString("rank");
         b.rewards = d.getList("rewards", Tag.TAG_COMPOUND);
@@ -259,7 +302,8 @@ public final class BountyService {
         BountyData data = BountyData.get(p.server);
         List<OpenBoardPayload.Entry> entries = new ArrayList<>();
         for (BountyData.Bounty b : data.onBoard(board.id)) {
-            entries.add(new OpenBoardPayload.Entry(b.id.toString(), b.type.name(), b.targetName, b.amount, b.rank, b.rewardText, b.posterName, p.getUUID().equals(b.poster)));
+            entries.add(new OpenBoardPayload.Entry(b.id.toString(), b.type.name(), b.targetKey.isEmpty() ? b.targetName : b.targetKey + "|" + b.targetName,
+                    b.amount, b.rank, b.rewardText, b.posterName, p.getUUID().equals(b.poster)));
         }
         GuildData.Party party = GuildData.get(p.server).partyOf(p.getUUID());
         PacketDistributor.sendToPlayer(p, new OpenBoardPayload(board.id.toString(), g == null ? "Bounty Board" : g.name, board.capacity(),

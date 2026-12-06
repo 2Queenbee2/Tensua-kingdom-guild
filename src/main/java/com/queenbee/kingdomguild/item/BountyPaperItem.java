@@ -68,6 +68,7 @@ public class BountyPaperItem extends Item {
         d.putString("type", b.type.name());
         d.putString("target", b.target);
         d.putString("targetName", b.targetName);
+        d.putString("targetKey", b.targetKey);
         d.putInt("amount", b.amount);
         d.putString("rank", b.rank);
         d.putString("rewardText", b.rewardText);
@@ -139,7 +140,7 @@ public class BountyPaperItem extends Item {
 
     public static String summary(ItemStack s) {
         CompoundTag d = data(s);
-        return ("HUNT".equals(d.getString("type")) ? "Hunt " : "Gather ") + d.getString("targetName") + ": "
+        return ("HUNT".equals(d.getString("type")) ? "Hunt " : "Gather ") + targetName(d) + ": "
                 + Math.min(d.getInt("progress"), d.getInt("amount")) + " / " + d.getInt("amount");
     }
 
@@ -156,9 +157,17 @@ public class BountyPaperItem extends Item {
         };
     }
 
+    /** Target name: translated when this side knows the mod's language (always on the client), else the readable id. */
+    public static String targetName(CompoundTag d) {
+        String key = d.getString("targetKey");
+        String fallback = d.getString("targetName");
+        if (key.isEmpty()) return fallback;
+        return Component.translatableWithFallback(key, fallback).getString();
+    }
+
     private static String titleOf(ItemStack s) {
         CompoundTag d = data(s);
-        return ("HUNT".equals(d.getString("type")) ? "Hunt " : "Gather ") + d.getInt("amount") + "x " + d.getString("targetName");
+        return ("HUNT".equals(d.getString("type")) ? "Hunt " : "Gather ") + d.getInt("amount") + "x " + targetName(d);
     }
 
     @Override

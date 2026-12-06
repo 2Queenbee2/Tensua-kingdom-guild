@@ -71,6 +71,7 @@ public class BountyData extends SavedData {
         public Type type;
         public String target;       // entity id (hunt) or item id (gather)
         public String targetName;
+        public String targetKey = "";   // translation key, so each player's client shows the proper name
         public int amount;
         public String rank;
         public ListTag rewards = new ListTag();   // saved ItemStacks
@@ -96,6 +97,7 @@ public class BountyData extends SavedData {
             t.putString("type", type.name());
             t.putString("target", target);
             t.putString("targetName", targetName);
+            t.putString("targetKey", targetKey);
             t.putInt("amount", amount);
             t.putString("rank", rank);
             t.put("rewards", rewards);
@@ -119,6 +121,7 @@ public class BountyData extends SavedData {
             b.type = Type.valueOf(t.getString("type"));
             b.target = t.getString("target");
             b.targetName = t.getString("targetName");
+            b.targetKey = t.getString("targetKey");
             b.amount = t.getInt("amount");
             b.rank = t.getString("rank");
             b.rewards = t.getList("rewards", Tag.TAG_COMPOUND);

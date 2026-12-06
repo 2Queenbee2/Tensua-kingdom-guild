@@ -88,7 +88,7 @@ public class BoardScreen extends Screen {
             int rc = ri >= 0 ? RANK_COLORS[ri] : 0xFF3C2414;
             g.fill(x + 10, ry + 5, x + 28, ry + 23, rc);
             g.drawCenteredString(font, e.rank(), x + 19, ry + 10, 0xFFFFFFFF);
-            String title = ("HUNT".equals(e.type()) ? "Hunt " : "Gather ") + e.amount() + "x " + e.target();
+            String title = ("HUNT".equals(e.type()) ? "Hunt " : "Gather ") + e.amount() + "x " + name(e.target());
             g.drawString(font, fit(title, W - 140), x + 34, ry + 5, 0xFF3C2414, false);
             g.drawString(font, fit("Reward: " + e.reward(), W - 140), x + 34, ry + 16, 0xFF7A5A3C, false);
             if (mouseX >= x + 6 && mouseX < x + W - 102 && mouseY >= ry && mouseY < ry + ROW) {
@@ -96,6 +96,13 @@ public class BoardScreen extends Screen {
                         Component.literal("Reward: " + e.reward()), Component.literal("Posted by " + e.poster())), java.util.Optional.empty(), mouseX, mouseY);
             }
         }
+    }
+
+    /** "key|Fallback" from the server -> translated name. */
+    private static String name(String target) {
+        int bar = target.indexOf('|');
+        if (bar < 0) return target;
+        return Component.translatableWithFallback(target.substring(0, bar), target.substring(bar + 1)).getString();
     }
 
     private String fit(String s, int max) {

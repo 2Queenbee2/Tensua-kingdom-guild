@@ -88,6 +88,8 @@ public final class BountyEvents {
         if (e.getEntity().level().isClientSide()) return;
         Entity src = e.getSource().getEntity();
         if (src instanceof Projectile proj) src = proj.getOwner();
+        // kills by a player's tamed monsters, summons and subordinates count for their owner
+        if (src instanceof net.minecraft.world.entity.OwnableEntity own && own.getOwner() instanceof ServerPlayer owner) src = owner;
         if (src instanceof ServerPlayer p) BountyService.onKill(p, e.getEntity().getType());
     }
 
