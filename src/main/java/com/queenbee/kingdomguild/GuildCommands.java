@@ -109,6 +109,16 @@ public final class GuildCommands {
                             c.getSource().sendSuccess(() -> Component.literal(msg), true);
                             return 1;
                         }))))
+                .then(Commands.literal("test").then(Commands.argument("trial", StringArgumentType.word())
+                        .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("SS", "SSS"), b))
+                        .executes(c -> trialTest(c.getSource(), c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "trial")))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(c -> trialTest(c.getSource(), EntityArgument.getPlayer(c, "player"), StringArgumentType.getString(c, "trial"))))))
+                .then(Commands.literal("stop").executes(c -> {
+                    int n = TrialService.stopAll(c.getSource().getServer());
+                    c.getSource().sendSuccess(() -> Component.literal("Ended " + n + " trial(s)."), true);
+                    return n;
+                }))
                 .then(Commands.literal("info").executes(c -> {
                     MutableComponent out = Component.literal("== Trials ==").withStyle(ChatFormatting.GOLD);
                     GuildConfig.trials.trials.forEach((rank, t) -> out.append(Component.literal("\n" + rank + ": " + (t.ready() ? "ready" : "NOT SET UP")
@@ -465,4 +475,12 @@ public final class GuildCommands {
     }
 
     private GuildCommands() {}
+
+    private static int trialTest(net.minecraft.commands.CommandSourceStack src, ServerPlayer p, String rank) {
+        String why = TrialService.startTest(p, rank);
+        if (why != null) { src.sendFailure(Component.literal(why)); return 0; }
+        src.sendSuccess(() -> Component.literal("Started a test " + rank.toUpperCase(Locale.ROOT) + " trial for " + p.getGameProfile().getName()
+                + " (no requirements, no fee, nothing granted, no cooldown). End it early with /guildadmin trial stop."), true);
+        return 1;
+    }
 }

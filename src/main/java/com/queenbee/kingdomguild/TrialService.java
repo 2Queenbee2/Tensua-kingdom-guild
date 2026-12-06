@@ -31,7 +31,7 @@ import java.util.UUID;
 public final class TrialService {
     public static final String BOSS_TAG = "kingdom_guild.trial_boss";
 
-    private record Active(UUID player, String rank, UUID boss, long endsAt, ResourceKey<Level> returnDim, Vec3 returnPos, UUID guild) {}
+    private record Active(UUID player, String rank, UUID boss, long endsAt, ResourceKey<Level> returnDim, Vec3 returnPos, UUID guild, boolean test) {}
     private static final Map<String, Active> ACTIVE = new HashMap<>();   // rank -> current challenger
 
     private static Component red(String s) { return Component.literal(s).withStyle(ChatFormatting.RED); }
@@ -138,18 +138,32 @@ public final class TrialService {
         String why = problem(p);
         if (why != null) { p.sendSystemMessage(red(why)); return; }
         GuildData.Member m = GuildData.get(p.server).member(p.getUUID());
-        String rank = nextTrial(m);
+        begin(p, nextTrial(m), false);
+    }
+
+    /** Admin test: skips every requirement and the fee; a win grants nothing and a loss sets no cooldown. Returns a problem or null. */
+    public static String startTest(ServerPlayer p, String rank) {
+        rank = rank.toUpperCase(Locale.ROOT);
+        GuildConfig.Trial t = GuildConfig.trials.trials.get(rank);
+        if (t == null || !t.ready()) return "The " + rank + " trial arena isn't set up (/guildadmin trial setup " + rank + " player|boss).";
+        if (ACTIVE.containsKey(rank)) return "Someone is taking the " + rank + " trial right now.";
+        if (inTrial(p.getUUID())) return p.getGameProfile().getName() + " is already in a trial.";
+        begin(p, rank, true);
+        return null;
+    }
+
+    private static void begin(ServerPlayer p, String rank, boolean test) {
         GuildConfig.Trial t = GuildConfig.trials.trials.get(rank);
         ServerLevel arena = p.server.getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(t.dimension)));
         if (arena == null) { p.sendSystemMessage(red("The trial arena's dimension is missing.")); return; }
-        if (!GuildService.takeFee(p, t.fee)) { p.sendSystemMessage(red("The " + rank + " trial costs " + GuildService.feeText(t.fee) + ".")); return; }
+        if (!test && !GuildService.takeFee(p, t.fee)) { p.sendSystemMessage(red("The " + rank + " trial costs " + GuildService.feeText(t.fee) + ".")); return; }
 
         ResourceKey<Level> backDim = p.level().dimension();
         Vec3 backPos = p.position();
         p.teleportTo(arena, t.playerSpawn[0], t.playerSpawn[1], t.playerSpawn[2], p.getYRot(), p.getXRot());
 
         GuildData.Guild guild = GuildData.get(p.server).guild(GuildEvents.recentGuild(p));
-        if (guild == null) { p.sendSystemMessage(red("Take the trial at a guild receptionist.")); refund(p, t); return; }
+        if (guild == null && !test) { p.sendSystemMessage(red("Take the trial at a guild receptionist.")); refund(p, t); return; }
         // the Shadow copies the challenger exactly as they are right now
         com.queenbee.kingdomguild.trial.ShadowEntity boss = com.queenbee.kingdomguild.trial.ShadowEntity.copy(arena, p,
                 new Vec3(t.bossSpawn[0], t.bossSpawn[1], t.bossSpawn[2]), t.shadowPower);
@@ -159,14 +173,14 @@ public final class TrialService {
         }
         if (boss == null) {
             p.teleportTo(p.server.getLevel(backDim), backPos.x, backPos.y, backPos.z, p.getYRot(), p.getXRot());
-            p.sendSystemMessage(red("Your Shadow couldn't be summoned. Your fee was returned."));
-            refund(p, t);
+            p.sendSystemMessage(red("Your Shadow couldn't be summoned." + (test ? "" : " Your fee was returned.")));
+            if (!test) refund(p, t);
             return;
         }
         com.queenbee.kingdomguild.trial.TrialRules.begin(p.getUUID());
         ACTIVE.put(rank, new Active(p.getUUID(), rank, boss.getUUID(), System.currentTimeMillis() + t.timeLimitSeconds * 1000L, backDim, backPos,
-                guild.id));
-        title(p, Component.literal(rank + " Trial").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                guild == null ? null : guild.id, test));
+        title(p, Component.literal(rank + " Trial" + (test ? " (test)" : "")).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
                 Component.literal("Defeat your Shadow within " + (t.timeLimitSeconds / 60) + " minutes").withStyle(ChatFormatting.YELLOW));
         KingdomGuild.LOG.info("{} started the {} trial", p.getGameProfile().getName(), rank);
     }
@@ -202,6 +216,19 @@ public final class TrialService {
         }
         GuildData data = GuildData.get(server);
         GuildData.Member m = data.member(a.player());
+        if (a.test()) {
+            ServerPlayer tp = server.getPlayerList().getPlayer(a.player());
+            KingdomGuild.LOG.info("Test {} trial for {} ended: {}", a.rank(), a.player(), won ? "won" : why);
+            if (tp != null) {
+                title(tp, Component.literal(won ? "Test trial won" : "Test trial lost").withStyle(won ? ChatFormatting.GOLD : ChatFormatting.RED, ChatFormatting.BOLD),
+                        Component.literal(won ? "Nothing was granted (test)" : why + " (no cooldown, test)").withStyle(ChatFormatting.GRAY));
+                if (tp.isAlive()) {
+                    ServerLevel back = server.getLevel(a.returnDim());
+                    if (back != null) tp.teleportTo(back, a.returnPos().x, a.returnPos().y, a.returnPos().z, tp.getYRot(), tp.getXRot());
+                }
+            }
+            return;
+        }
         if (won) {
             m.trialRank = a.rank();
             data.setDirty();
@@ -285,6 +312,13 @@ public final class TrialService {
     }
 
     public static void clear() { ACTIVE.clear(); }
+
+    /** Ends every running trial as a fail (tests: no cooldown). */
+    public static int stopAll(MinecraftServer server) {
+        int n = 0;
+        for (Active a : List.copyOf(ACTIVE.values())) { finish(server, a, false, "stopped by an admin"); n++; }
+        return n;
+    }
 
     // ---------- setup ----------
 
