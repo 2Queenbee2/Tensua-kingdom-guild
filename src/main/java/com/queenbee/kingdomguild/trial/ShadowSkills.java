@@ -76,7 +76,7 @@ public final class ShadowSkills {
             List<Object> combat = new ArrayList<>(), usedThisLine = new ArrayList<>(), other = new ArrayList<>();
             for (Object inst : learned) {
                 String id = id(inst);
-                if (blocked(id)) continue;
+                if (blocked(id) || isHealing(id)) continue;   // healing skills are copied separately, not one of the 3
                 try { if ((boolean) inst.getClass().getMethod("isTemporarySkill").invoke(inst)) continue; } catch (Throwable ignored) {}
                 int modes = 1;
                 try { modes = (int) inst.getClass().getMethod("getModes").invoke(inst); } catch (Throwable ignored) {}
@@ -100,6 +100,47 @@ public final class ShadowSkills {
             KingdomGuild.LOG.warn("Couldn't read skills for the Shadow: {}", t.toString());
         }
         return out;
+    }
+
+    static boolean isHealing(String id) { return matches(id, GuildConfig.trials.shadowBaseHealingSkills); }
+
+    /** The healing skills (regeneration etc.) the player has right now and can use as they are now. */
+    public static List<Object> healing(LivingEntity player) {
+        List<Object> out = new ArrayList<>();
+        if (!present()) return out;
+        try {
+            Collection<?> learned = (Collection<?>) storage(player).getClass().getMethod("getLearnedSkills").invoke(storage(player));
+            for (Object inst : learned) {
+                String id = id(inst);
+                if (!isHealing(id) || matches(id, GuildConfig.trials.shadowSkillBlocklist)) continue;
+                try { if ((boolean) inst.getClass().getMethod("isTemporarySkill").invoke(inst)) continue; } catch (Throwable ignored) {}
+                boolean usable = false;
+                try { usable = (boolean) inst.getClass().getMethod("canBeToggled", LivingEntity.class).invoke(inst, player); } catch (Throwable ignored) {}
+                if (!usable) try { usable = (boolean) inst.getClass().getMethod("canActivateSkill", LivingEntity.class, int.class).invoke(inst, player, 0); } catch (Throwable ignored) {}
+                if (usable) out.add(inst);
+            }
+        } catch (Throwable t) {
+            KingdomGuild.LOG.warn("Couldn't read healing skills for the Shadow: {}", t.toString());
+        }
+        return out;
+    }
+
+    /** Switches on a toggle skill (like Self-Regeneration) the Shadow has learned. */
+    public static void toggleOn(LivingEntity e, String id) {
+        try {
+            Object inst = instanceOn(e, id);
+            if (inst == null) return;
+            if (!(boolean) inst.getClass().getMethod("canBeToggled", LivingEntity.class).invoke(inst, e)) return;
+            if (!(boolean) inst.getClass().getMethod("isToggled").invoke(inst)) {
+                inst.getClass().getMethod("setToggled", boolean.class).invoke(inst, true);
+                inst.getClass().getMethod("onToggleOn", LivingEntity.class).invoke(inst, e);
+            }
+            Object st = storage(e);
+            Class<?> instClass = Class.forName("io.github.manasmods.manascore.skill.api.ManasSkillInstance");
+            try { st.getClass().getMethod("updateSkill", instClass, boolean.class).invoke(st, inst, true); } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            KingdomGuild.LOG.debug("Couldn't switch on {} for the Shadow: {}", id, t.toString());
+        }
     }
 
     /** Gives the Shadow its own copy of each picked skill. Returns the ids it really learned. */

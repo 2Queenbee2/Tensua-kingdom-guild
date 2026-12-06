@@ -135,7 +135,10 @@ public class ShadowEntity extends Monster {
             s.modes.add(s.style.modeFor(id));
             s.nextUse.add(0L);
         }
-        // healing: up to 3 uses of what the player carries
+        // the player's healing skills, always (not one of the 3), but kept at base mastery and switched on
+        List<String> healing = ShadowSkills.teach(s, ShadowSkills.healing(p));
+        for (String id : healing) ShadowSkills.toggleOn(s, id);
+        // plus up to 3 healing items, only if the player is carrying some
         for (ItemStack st : p.getInventory().items) {
             if (st.is(Items.ENCHANTED_GOLDEN_APPLE) || st.is(Items.GOLDEN_APPLE) || isHealPotion(st)) {
                 if (s.healItem.isEmpty()) s.healItem = st.copyWithCount(1);
@@ -143,7 +146,8 @@ public class ShadowEntity extends Monster {
             }
         }
         s.setHealth(s.getMaxHealth());
-        KingdomGuild.LOG.info("Shadow of {} uses {}", p.getGameProfile().getName(), learned.isEmpty() ? "no skills" : String.join(", ", learned));
+        KingdomGuild.LOG.info("Shadow of {} uses {}; heals with {}", p.getGameProfile().getName(),
+                learned.isEmpty() ? "no skills" : String.join(", ", learned), healing.isEmpty() ? "no skills" : String.join(", ", healing) + " (base)");
         return s;
     }
 
