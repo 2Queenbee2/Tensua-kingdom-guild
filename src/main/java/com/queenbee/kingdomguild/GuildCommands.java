@@ -112,20 +112,23 @@ public final class GuildCommands {
                 .then(Commands.literal("info").executes(c -> {
                     MutableComponent out = Component.literal("== Trials ==").withStyle(ChatFormatting.GOLD);
                     GuildConfig.trials.trials.forEach((rank, t) -> out.append(Component.literal("\n" + rank + ": " + (t.ready() ? "ready" : "NOT SET UP")
-                            + "  shadow power=" + t.shadowPower + "x"
+                            + "  shadow power=" + t.shadowPower + "x  totems=" + t.maxTotems
                             + "  exp=" + t.requiredExp + "  fee=" + GuildService.feeText(t.fee) + "  cooldown=" + t.cooldownHours + "h  time=" + t.timeLimitSeconds + "s").withStyle(t.ready() ? ChatFormatting.GREEN : ChatFormatting.RED)));
                     c.getSource().sendSuccess(() -> out, false);
                     return 1;
                 })));
         admin.then(Commands.literal("fightprofile").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
             ServerPlayer p = EntityArgument.getPlayer(c, "player");
-            com.queenbee.kingdomguild.trial.CombatRecorder.CombatProfile f = GuildData.get(p.server).member(p.getUUID()).fight;
+            GuildData.Member fm = GuildData.get(p.server).member(p.getUUID());
+            com.queenbee.kingdomguild.trial.CombatRecorder.CombatProfile f = com.queenbee.kingdomguild.trial.CombatRecorder.forShadow(fm);
             MutableComponent out = Component.literal("== Fight profile: " + p.getGameProfile().getName() + " ==").withStyle(ChatFormatting.GOLD)
                     .append(Component.literal(String.format(Locale.ROOT,
                             "\nHits %d (melee %d, ranged %d), crits %.0f%%, avg fighting distance %.1f blocks"
                             + "\nStrafe %.0f%%, back off %.0f%% (around %.0f%% HP), jumps %.0f%%, blocks %.0f%% of hits",
                             f.hits, f.meleeHits, f.rangedHits, f.critShare() * 100, f.preferredDistance(),
                             f.strafeShare() * 100, f.retreatShare() * 100, f.retreatHealth() * 100, f.jumpShare() * 100, f.blockShare() * 100)).withStyle(ChatFormatting.GRAY));
+            out.append(Component.literal(String.format(Locale.ROOT, "\nFights recorded: %d at F-B, %d at A-S (A-S counts %dx)",
+                    fm.fight.hits, fm.fightLate.hits, com.queenbee.kingdomguild.trial.CombatRecorder.LATE_WEIGHT)).withStyle(ChatFormatting.GRAY));
             out.append(Component.literal("\nRace line: " + (f.raceLine.isEmpty() ? "-" : String.join(" > ", f.raceLine))).withStyle(ChatFormatting.GRAY));
             f.skills.entrySet().stream().filter(en -> f.inRaceLine(en.getValue())).sorted((a, b) -> b.getValue().combatUses - a.getValue().combatUses).limit(8).forEach(en ->
                     out.append(Component.literal(String.format(Locale.ROOT, "\n  %s: %d in fights, ~%.1f blocks, ~%.0f%% HP, every ~%.0fs",

@@ -133,6 +133,7 @@ public final class GuildConfig {
         public int guildExpReward;        // guild EXP for the guild the trial was taken at, when passed
         public Trial() {}
         Trial(int exp, int guildExp, String msg) { requiredExp = exp; guildExpReward = guildExp; npcMessage = msg; }
+        public int maxTotems = 1;         // totems that work for the challenger during the trial
         public double shadowPower = 1.0;  // Shadow's health and damage compared to the challenger (1.0 = exactly them)
         public boolean ready() { return !dimension.isBlank() && playerSpawn != null && bossSpawn != null; }
     }
@@ -140,7 +141,7 @@ public final class GuildConfig {
     public static class Trials {
         public String _readme = "SS/SSS trials (need OWASkillLock + God Mode). The challenger fights their own Shadow: a copy of themselves as they are when the trial starts "
                 + "(skin, gear, stats, energy, current race) that fights the way the guild recorded them fighting since rank F, using 3 of their current combat skills. "
-                + "Set the arena with /guildadmin trial setup <SS|SSS> player|boss. shadowPower scales its health and damage. shadowSkillBlocklist: skill ids (or 'mod:*') the Shadow must never pick.";
+                + "Set the arena with /guildadmin trial setup <SS|SSS> player|boss. During a trial the challenger can't place or break blocks or use buckets/fire, and only maxTotems totems work. shadowPower scales its health and damage. shadowSkillBlocklist: skill ids (or 'mod:*') the Shadow must never pick.";
         public java.util.List<String> shadowSkillBlocklist = new java.util.ArrayList<>();
         public String _healingReadme = "Healing skills the challenger has are always copied to the Shadow (on top of its 3 combat skills) but kept at base level (unmastered) even if the challenger mastered them. Wildcards: '*regeneration*', 'tensura:*'.";
         public java.util.List<String> shadowBaseHealingSkills = new java.util.ArrayList<>(java.util.List.of("*regeneration*", "*heal*", "*recovery*"));
@@ -153,6 +154,7 @@ public final class GuildConfig {
                     + "Your Shadow will meet you there stronger than you are, holding nothing back. Defeat it alone within {time} minutes, and your name will be known across every kingdom. "
                     + "The fee is {fee}. Are you certain?");
             sss.shadowPower = 1.5;
+            sss.maxTotems = 2;
             trials.put("SSS", sss);
         }
     }

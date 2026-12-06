@@ -121,6 +121,12 @@ public final class TrialService {
                 t == null ? 0 : t.cooldownHours, t == null ? 0 : t.timeLimitSeconds / 60, problem(p) == null));
     }
 
+    /** The trial rank ("SS"/"SSS") the player is taking right now, or null. */
+    public static String trialRankOf(UUID player) {
+        for (Active a : ACTIVE.values()) if (a.player().equals(player)) return a.rank();
+        return null;
+    }
+
     public static boolean inTrial(UUID player) {
         for (Active a : ACTIVE.values()) if (a.player().equals(player)) return true;
         return false;
@@ -157,6 +163,7 @@ public final class TrialService {
             refund(p, t);
             return;
         }
+        com.queenbee.kingdomguild.trial.TrialRules.begin(p.getUUID());
         ACTIVE.put(rank, new Active(p.getUUID(), rank, boss.getUUID(), System.currentTimeMillis() + t.timeLimitSeconds * 1000L, backDim, backPos,
                 guild.id));
         title(p, Component.literal(rank + " Trial").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
@@ -186,6 +193,7 @@ public final class TrialService {
 
     private static void finish(MinecraftServer server, Active a, boolean won, String why) {
         ACTIVE.remove(a.rank());
+        com.queenbee.kingdomguild.trial.TrialRules.end(a.player());
         ServerPlayer p = server.getPlayerList().getPlayer(a.player());
         // remove the boss
         for (ServerLevel level : server.getAllLevels()) {

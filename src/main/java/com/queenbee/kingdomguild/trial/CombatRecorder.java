@@ -51,7 +51,24 @@ public final class CombatRecorder {
         GuildData data = GuildData.get(p.server);
         GuildData.Member m = data.member(p.getUUID());
         data.setDirty();
-        return m.fight;
+        return lateStage(m) ? m.fightLate : m.fight;
+    }
+
+    /** Rank A and up: the fights the Shadow pays the most attention to. */
+    static boolean lateStage(GuildData.Member m) {
+        java.util.List<com.queenbee.kingdomguild.GuildConfig.RankDef> ranks = com.queenbee.kingdomguild.GuildService.ranks();
+        int a = -1;
+        for (int i = 0; i < ranks.size(); i++) if (ranks.get(i).id.equalsIgnoreCase(LATE_FROM_RANK)) a = i;
+        return a >= 0 && com.queenbee.kingdomguild.GuildService.rankIndex(m) >= a;
+    }
+
+    public static final String LATE_FROM_RANK = "A";
+    /** How much more a fight at rank A-S counts than one at F-B. */
+    public static final int LATE_WEIGHT = 3;
+
+    /** What the Shadow learns from: everything since rank F, with rank A-S fights counting 3x. */
+    public static CombatProfile forShadow(GuildData.Member m) {
+        return CombatProfile.blend(m.fight, m.fightLate, LATE_WEIGHT);
     }
 
     // ---------- hits ----------
@@ -205,7 +222,8 @@ public final class CombatRecorder {
         LivingEntity t = target(p);
         CombatProfile f = profile(p);
         String race = ShadowSkills.currentRace(p);
-        if (race != null && f.raceLine.isEmpty()) f.raceLine.add(race);
+        CombatProfile main = GuildData.get(p.server).member(p.getUUID()).fight;   // the race line lives here
+        if (race != null && main.raceLine.isEmpty()) main.raceLine.add(race);
         f.recordSkill(String.valueOf(id), race, mode, fighting, t == null ? -1 : p.distanceTo(t), p.getHealth() / p.getMaxHealth());
     }
 
@@ -281,6 +299,31 @@ public final class CombatRecorder {
         public double jumpShare() { return combatSamples == 0 ? 0.1 : jumpSamples / (double) combatSamples; }
         public double blockShare() { return blocks + timesHit == 0 ? 0.1 : blocks / (double) (blocks + timesHit); }
         public double healHealth() { return heals == 0 ? 0.3 : sumHealHealth / heals; }
+
+        /** early + weight x late, so ratios lean toward the late fights. */
+        public static CombatProfile blend(CombatProfile e, CombatProfile l, int w) {
+            CombatProfile b = new CombatProfile();
+            b.hits = e.hits + w * l.hits; b.meleeHits = e.meleeHits + w * l.meleeHits; b.rangedHits = e.rangedHits + w * l.rangedHits;
+            b.critHits = e.critHits + w * l.critHits; b.sprintHits = e.sprintHits + w * l.sprintHits; b.timesHit = e.timesHit + w * l.timesHit;
+            b.sumHitDistance = e.sumHitDistance + w * l.sumHitDistance;
+            b.combatSamples = e.combatSamples + w * l.combatSamples; b.standSamples = e.standSamples + w * l.standSamples;
+            b.strafeSamples = e.strafeSamples + w * l.strafeSamples; b.retreatSamples = e.retreatSamples + w * l.retreatSamples;
+            b.advanceSamples = e.advanceSamples + w * l.advanceSamples; b.jumpSamples = e.jumpSamples + w * l.jumpSamples;
+            b.sumCombatDistance = e.sumCombatDistance + w * l.sumCombatDistance; b.sumRetreatHealth = e.sumRetreatHealth + w * l.sumRetreatHealth;
+            b.heals = e.heals + w * l.heals; b.sumHealHealth = e.sumHealHealth + w * l.sumHealHealth; b.blocks = e.blocks + w * l.blocks;
+            for (CombatProfile src : java.util.List.of(e, l)) {
+                int k = src == l ? w : 1;
+                src.skills.forEach((id, s) -> {
+                    SkillUse t = b.skills.computeIfAbsent(id, x -> new SkillUse());
+                    t.uses += k * s.uses; t.combatUses += k * s.combatUses; t.distanceSamples += k * s.distanceSamples; t.gaps += k * s.gaps;
+                    t.sumDistance += k * s.sumDistance; t.sumHealth += k * s.sumHealth; t.sumGapSeconds += k * s.sumGapSeconds;
+                    t.races.addAll(s.races);
+                    s.modes.forEach((mode, n) -> t.modes.merge(mode, k * n, Integer::sum));
+                });
+            }
+            b.raceLine.addAll(e.raceLine);
+            return b;
+        }
 
         public CompoundTag save() {
             CompoundTag t = new CompoundTag();

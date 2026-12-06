@@ -38,6 +38,7 @@ public class KingdomGuild {
                 }))));
         NeoForge.EVENT_BUS.register(GuildEvents.class);
         NeoForge.EVENT_BUS.register(com.queenbee.kingdomguild.trial.CombatRecorder.class);
+        NeoForge.EVENT_BUS.register(com.queenbee.kingdomguild.trial.TrialRules.class);
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(com.queenbee.kingdomguild.trial.CombatRecorder::hookSkills));
         NeoForge.EVENT_BUS.register(com.queenbee.kingdomguild.bounty.BountyEvents.class);
     }

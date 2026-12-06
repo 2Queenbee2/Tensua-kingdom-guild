@@ -104,7 +104,7 @@ public class ShadowEntity extends Monster {
         s.moveTo(at.x, at.y, at.z, p.getYRot(), 0);
         s.setCustomName(Component.literal(p.getGameProfile().getName()));
         s.setCustomNameVisible(true);
-        s.style = com.queenbee.kingdomguild.GuildData.get(p.server).member(p.getUUID()).fight;
+        s.style = CombatRecorder.forShadow(com.queenbee.kingdomguild.GuildData.get(p.server).member(p.getUUID()));
 
         // stats as they are right now (race, level-ups, buffs from skills): base values + every modifier
         for (Holder.Reference<Attribute> h : BuiltInRegistries.ATTRIBUTE.holders().toList()) {
