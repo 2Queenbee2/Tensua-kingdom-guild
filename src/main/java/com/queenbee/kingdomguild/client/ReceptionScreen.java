@@ -61,6 +61,10 @@ public class ReceptionScreen extends Screen {
         }
         if (d.isMember() && !d.isMaster()) {
             addRenderableWidget(Button.builder(Component.literal("Leave " + d.guild()), b -> send(ReceptionActionPayload.LEAVE)).bounds(left, y, COL, 20).build());
+            y += 24;
+        }
+        if (!d.trial().isEmpty()) {
+            addRenderableWidget(Button.builder(Component.literal(d.trial()), b -> send(ReceptionActionPayload.START_TRIAL)).bounds(left, y, COL, 20).build());
         }
 
         // ---- bounty + party column ----

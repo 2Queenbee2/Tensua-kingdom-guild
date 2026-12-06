@@ -92,10 +92,35 @@ public final class GuildCommands {
                         .then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(c -> guildExp(c, false)))))
                 .then(Commands.literal("set").then(Commands.argument("amount", IntegerArgumentType.integer(0))
                         .then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(c -> guildExp(c, true))))));
-        admin.then(Commands.literal("trial").then(Commands.argument("player", EntityArgument.player())
-                .then(Commands.argument("rank", StringArgumentType.word())
-                        .suggests((c, b) -> SharedSuggestionProvider.suggest(trialIds(), b))
-                        .executes(GuildCommands::trial))));
+        admin.then(Commands.literal("trial")
+                .then(Commands.literal("grant").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("rank", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(trialIds(), b))
+                                .executes(GuildCommands::trial))))
+                .then(Commands.literal("setup").then(Commands.argument("trial", StringArgumentType.word())
+                        .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("SS", "SSS"), b))
+                        .then(Commands.literal("player").executes(c -> {
+                            c.getSource().sendSuccess(() -> Component.literal(TrialService.setPoint(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "trial"), false)), true);
+                            return 1;
+                        }))
+                        .then(Commands.literal("boss").executes(c -> {
+                            c.getSource().sendSuccess(() -> Component.literal(TrialService.setPoint(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "trial"), true)), true);
+                            return 1;
+                        }))
+                        .then(Commands.literal("clone").then(Commands.argument("tab", IntegerArgumentType.integer(0))
+                                .then(Commands.argument("name", StringArgumentType.greedyString()).executes(c -> {
+                                    c.getSource().sendSuccess(() -> Component.literal(TrialService.setClone(StringArgumentType.getString(c, "trial"),
+                                            IntegerArgumentType.getInteger(c, "tab"), StringArgumentType.getString(c, "name"))), true);
+                                    return 1;
+                                }))))))
+                .then(Commands.literal("info").executes(c -> {
+                    MutableComponent out = Component.literal("== Trials ==").withStyle(ChatFormatting.GOLD);
+                    GuildConfig.trials.trials.forEach((rank, t) -> out.append(Component.literal("\n" + rank + ": " + (t.ready() ? "ready" : "NOT SET UP")
+                            + "  clone=" + (t.cloneName.isBlank() ? "-" : t.cloneName + " (tab " + t.cloneTab + ")")
+                            + "  exp=" + t.requiredExp + "  fee=" + GuildService.feeText(t.fee) + "  cooldown=" + t.cooldownHours + "h  time=" + t.timeLimitSeconds + "s").withStyle(t.ready() ? ChatFormatting.GREEN : ChatFormatting.RED)));
+                    c.getSource().sendSuccess(() -> out, false);
+                    return 1;
+                })));
         admin.then(Commands.literal("card").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
             ServerPlayer p = EntityArgument.getPlayer(c, "player");
             if (!GuildService.isMember(p.getUUID(), p.server)) { c.getSource().sendFailure(Component.literal(p.getGameProfile().getName() + " has no guild license.")); return 0; }

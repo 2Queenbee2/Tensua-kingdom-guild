@@ -96,6 +96,14 @@ public final class GuildEvents {
         openReception(sp, target, g);
     }
 
+    /** "Take the SS trial (10x Gold Coin)" when the player qualifies right now, else "". */
+    private static String trialLabel(ServerPlayer sp) {
+        if (TrialService.problem(sp) != null) return "";
+        String rank = TrialService.nextTrial(GuildData.get(sp.server).peek(sp.getUUID()));
+        GuildConfig.Trial t = rank == null ? null : GuildConfig.trials.trials.get(rank);
+        return t == null ? "" : "Take the " + rank + " trial (" + GuildService.feeText(t.fee) + ")";
+    }
+
     public static void openReception(ServerPlayer sp, Entity npc, GuildData.Guild g) {
         lastReception.put(sp.getUUID(), new Visit(g.id, System.currentTimeMillis()));
         GuildData data = GuildData.get(sp.server);
@@ -115,7 +123,8 @@ public final class GuildEvents {
                 com.queenbee.kingdomguild.bounty.BountyService.deliveryCount(sp),
                 data.partyOf(sp.getUUID()) != null,
                 data.partyOf(sp.getUUID()) != null && sp.getUUID().equals(data.partyOf(sp.getUUID()).leader),
-                data.partyOf(sp.getUUID()) != null && data.partyOf(sp.getUUID()).registered && g.id.equals(data.partyOf(sp.getUUID()).guild)));
+                data.partyOf(sp.getUUID()) != null && data.partyOf(sp.getUUID()).registered && g.id.equals(data.partyOf(sp.getUUID()).guild),
+                trialLabel(sp)));
     }
 
     // ---------- soulbound card ----------

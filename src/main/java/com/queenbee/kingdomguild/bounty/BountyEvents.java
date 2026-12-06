@@ -89,6 +89,7 @@ public final class BountyEvents {
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent e) {
         if (e.getEntity().level().isClientSide()) return;
+        if (e.getEntity().getServer() != null) com.queenbee.kingdomguild.TrialService.onDeath(e.getEntity(), e.getEntity().getServer());
         Entity src = e.getSource().getEntity();
         if (src instanceof Projectile proj) src = proj.getOwner();
         // kills by a player's tamed monsters, summons and subordinates count for their owner
@@ -121,11 +122,26 @@ public final class BountyEvents {
         if (e.getTarget() instanceof net.minecraft.world.entity.decoration.ItemFrame frame && BoardVisuals.boardOf(frame) != null) e.setCanceled(true);
     }
 
+    /** Trial bosses: only the challenger can hurt them. */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onIncomingDamage(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent e) {
+        if (e.getEntity().level().isClientSide()) return;
+        Entity attacker = e.getSource().getEntity();
+        if (attacker instanceof Projectile proj) attacker = proj.getOwner();
+        if (com.queenbee.kingdomguild.TrialService.blockDamage(e.getEntity(), attacker)) e.setCanceled(true);
+    }
+
+    /** A trial boss left over from before a restart is removed when it loads. */
+    @SubscribeEvent
+    public static void onJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
+        if (!e.getLevel().isClientSide() && e.loadedFromDisk() && com.queenbee.kingdomguild.TrialService.isOrphanBoss(e.getEntity())) e.setCanceled(true);
+    }
+
     private static int tick;
 
     @SubscribeEvent
     public static void onTick(ServerTickEvent.Post e) {
-        if (tick % 20 == 0) BoardVisuals.tick(e.getServer());
+        if (tick % 20 == 0) { BoardVisuals.tick(e.getServer()); com.queenbee.kingdomguild.TrialService.tick(e.getServer()); }
         if (++tick % 40 != 0) return;
         for (ServerPlayer p : e.getServer().getPlayerList().getPlayers()) {
             if (!BountyData.get(e.getServer()).heldBy(p.getUUID()).isEmpty()) BountyService.updateGather(p);

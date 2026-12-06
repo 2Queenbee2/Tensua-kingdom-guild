@@ -7,7 +7,7 @@ A guild system for NeoForge 1.21.1 built around **Tensura Kingdoms & Factions**.
 - **Sponsorship:** a kingdom's **King or Lord** can `/sponsor <player>` a member of their own kingdom. That member can then found one guild with `/guild create`. Ranks that can sponsor are set in `sponsorKingdomRanks`.
 - **Front desk:** staff look at a CustomNPC and run `/guild add <guild name>`. Every NPC linked to the same guild shares its name and data. `/guild unlink` removes the link; the Guild Seal shows which guild an NPC belongs to (sneak-click to unlink).
 - **Joining:** players right-click a guild's receptionist. Their first join gives them a **Guild Card** (their license). Players can be in several guilds (`maxGuildsPerPlayer`); their **main guild** shows in their name tag and on the card.
-- **Player rank** F → S from EXP follows the player across guilds. **SS / SSS** only exist when **OWASkillLock** is installed (without it, S is the top rank). They're trial ranks (`/guildadmin trial`) and need SkillLock **God Mode** (`trialRanksRequireGodMode`; detected from the `owaskilllock.unlocked_godmode` permission or the `owa_godmode` tag).
+- **Player rank** F → S from EXP follows the player across guilds. **SS / SSS** only exist when **OWASkillLock** is installed (without it, S is the top rank). They're earned by passing a **trial** and need SkillLock **God Mode** (`trialRanksRequireGodMode`; detected from the `owaskilllock.unlocked_godmode` permission or the `owa_godmode` tag).
 - **Guild level** comes from the guild's own EXP (`guild_levels.json`). Higher levels allow more members and more open bounties.
 - **Guild Card**: soulbound, can't be dropped, comes back after death, texture changes with rank. Right-click to open it.
 
@@ -20,6 +20,12 @@ A guild system for NeoForge 1.21.1 built around **Tensura Kingdoms & Factions**.
 - **Bounty chest** (`/bounty chest`): a take-only double chest per player where gathered goods for posters, refunds, offline party shares and party chest leftovers land. If it's full, items queue and move in as you make room.
 - **EXP**: player EXP by bounty rank (`rankExp` in `bounties.json`); the guild gets `guildExpShare` (10%). Bounties are the only EXP source.
 - Hihi'Irokane (`tensura:hihiirokane*`) can't be a reward (`rewardBlacklist`).
+
+## Trials (SS / SSS)
+- Needs OWASkillLock and God Mode. SS: rank S with `requiredExp` (default 10,000). SSS: SS first, then 20,000 EXP. A fee in Tensura coins (`trials.json`).
+- The "Take the trial" button appears at a receptionist only when the player qualifies. They're teleported to the arena and fight a fresh CustomNPCs clone, solo (nobody else can damage it).
+- Win: rank granted, server-wide announcement, teleported back. Fail (death, leaving the arena radius, logging out, time limit): boss removed, teleported back, cooldown (`cooldownHours`, default 72).
+- Setup per trial: save the boss with the CNPC cloner, then `/guildadmin trial setup SS player` (stand where the challenger appears), `/guildadmin trial setup SS boss` (where the boss spawns), `/guildadmin trial setup SS clone <tab> <clone name>`. `/guildadmin trial info` shows what's set. `/guildadmin trial grant <player> <SS|SSS|none>` for manual changes.
 
 ## Parties
 - `/party create <name>` (max 5 by `maxPartySize`), `/party invite <player>`, `/party accept`, `/party leave`, `/party kick <player>`, `/party disband` (also at a receptionist), `/party` for info.

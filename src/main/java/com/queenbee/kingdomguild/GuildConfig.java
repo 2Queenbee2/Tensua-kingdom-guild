@@ -120,7 +120,30 @@ public final class GuildConfig {
         }
     }
 
+    public static class Trial {
+        public int requiredExp;
+        public Fee fee = new Fee("tensura:gold_coin", 10);
+        public int cooldownHours = 72;
+        public int timeLimitSeconds = 600;
+        public int arenaRadius = 30;
+        public String cloneName = "";     // CustomNPCs clone (saved with the CNPC cloner)
+        public int cloneTab = 1;
+        public String dimension = "";
+        public double[] playerSpawn;      // x, y, z
+        public double[] bossSpawn;        // x, y, z
+        public Trial() {}
+        Trial(int exp) { requiredExp = exp; }
+        public boolean ready() { return !cloneName.isBlank() && !dimension.isBlank() && playerSpawn != null && bossSpawn != null; }
+    }
+
+    public static class Trials {
+        public String _readme = "SS/SSS trials (need OWASkillLock + God Mode). The player fights a CustomNPCs clone in an arena. Set up in game with /guildadmin trial setup <SS|SSS> player|boss|clone <tab> <name>.";
+        public java.util.Map<String, Trial> trials = new java.util.LinkedHashMap<>();
+        Trials() { trials.put("SS", new Trial(10000)); trials.put("SSS", new Trial(20000)); }
+    }
+
     public static General general = new General();
+    public static Trials trials = new Trials();
     public static Bounties bounties = new Bounties();
     public static Ranks ranks = new Ranks();
     public static Levels levels = new Levels();
@@ -132,6 +155,7 @@ public final class GuildConfig {
         ranks = read("ranks.json", Ranks.class, new Ranks());
         levels = read("guild_levels.json", Levels.class, new Levels());
         bounties = read("bounties.json", Bounties.class, new Bounties());
+        trials = read("trials.json", Trials.class, new Trials());
         for (LevelDef d : levels.levels) if (d.boardSections <= 0) d.boardSections = 1;
         if (levels.levels == null || levels.levels.isEmpty()) levels.levels = Levels.defaults();
         if (general.guildNameMaxLength > GUILD_NAME_HARD_MAX || general.guildNameMaxLength < 1) general.guildNameMaxLength = GUILD_NAME_HARD_MAX;
@@ -153,6 +177,10 @@ public final class GuildConfig {
             KingdomGuild.LOG.error("Could not read {} - using defaults", p, e);
         }
         return fallback;
+    }
+
+    public static void saveTrials() {
+        try { write(dir().resolve("trials.json"), trials); } catch (Exception e) { KingdomGuild.LOG.error("Could not save trials.json", e); }
     }
 
     private static void write(Path p, Object v) throws Exception {

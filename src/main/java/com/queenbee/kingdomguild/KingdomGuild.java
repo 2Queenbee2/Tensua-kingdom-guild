@@ -23,8 +23,8 @@ public class KingdomGuild {
         modBus.addListener(KingdomGuild::creativeTabs);
 
         GuildConfig.load();
-        NeoForge.EVENT_BUS.addListener((ServerStartingEvent e) -> { GuildConfig.load(); PartyChest.clear(); com.queenbee.kingdomguild.bounty.BountyChest.clear(); });
-        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> { PartyChest.clear(); com.queenbee.kingdomguild.bounty.BountyChest.clear(); });
+        NeoForge.EVENT_BUS.addListener((ServerStartingEvent e) -> { GuildConfig.load(); PartyChest.clear(); com.queenbee.kingdomguild.bounty.BountyChest.clear(); TrialService.clear(); });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> { PartyChest.clear(); com.queenbee.kingdomguild.bounty.BountyChest.clear(); TrialService.clear(); });
         NeoForge.EVENT_BUS.addListener(GuildCommands::register);
         NeoForge.EVENT_BUS.addListener(GuildPermissions::register);
         NeoForge.EVENT_BUS.addListener(PartyCommands::register);

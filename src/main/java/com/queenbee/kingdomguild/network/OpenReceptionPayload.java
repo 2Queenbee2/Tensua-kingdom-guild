@@ -11,7 +11,7 @@ public record OpenReceptionPayload(String guildId, String npcName, String guild,
                                    boolean isMember, boolean isMain, boolean isMaster, boolean licensed, boolean hasCard,
                                    String regFee, String cardFee,
                                    boolean canAccept, boolean canSubmit, boolean hasActive, int deliveries,
-                                   boolean inParty, boolean partyLeader, boolean partyRegisteredHere) implements CustomPacketPayload {
+                                   boolean inParty, boolean partyLeader, boolean partyRegisteredHere, String trial) implements CustomPacketPayload {
     public static final Type<OpenReceptionPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(KingdomGuild.MODID, "open_reception"));
 
     public static final StreamCodec<ByteBuf, OpenReceptionPayload> CODEC = StreamCodec.of(
@@ -36,6 +36,7 @@ public record OpenReceptionPayload(String guildId, String npcName, String guild,
                 ByteBufCodecs.BOOL.encode(buf, p.inParty);
                 ByteBufCodecs.BOOL.encode(buf, p.partyLeader);
                 ByteBufCodecs.BOOL.encode(buf, p.partyRegisteredHere);
+                ByteBufCodecs.STRING_UTF8.encode(buf, p.trial);
             },
             buf -> new OpenReceptionPayload(
                     ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
@@ -45,7 +46,7 @@ public record OpenReceptionPayload(String guildId, String npcName, String guild,
                     ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
                     ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.BOOL.decode(buf),
                     ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.BOOL.decode(buf),
-                    ByteBufCodecs.BOOL.decode(buf)));
+                    ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf)));
 
     @Override
     public Type<? extends CustomPacketPayload> type() { return TYPE; }

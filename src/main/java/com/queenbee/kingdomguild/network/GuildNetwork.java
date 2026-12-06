@@ -63,6 +63,7 @@ public final class GuildNetwork {
                         case ReceptionActionPayload.COLLECT -> BountyService.collect(sp);
                         case ReceptionActionPayload.ABANDON -> BountyService.abandon(sp, g);
                         case ReceptionActionPayload.PARTY_DISBAND -> com.queenbee.kingdomguild.PartyCommands.disband(sp);
+                        case ReceptionActionPayload.START_TRIAL -> com.queenbee.kingdomguild.TrialService.start(sp);
                         case ReceptionActionPayload.SET_MAIN -> {
                             if (g.members.contains(sp.getUUID())) {
                                 data.member(sp.getUUID()).mainGuild = g.id;

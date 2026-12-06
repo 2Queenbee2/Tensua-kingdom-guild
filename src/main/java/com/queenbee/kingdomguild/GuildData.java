@@ -26,6 +26,7 @@ public class GuildData extends SavedData {
         public int exp;
         public String trialRank = "";   // "", "SS" or "SSS"
         public boolean cardPending;     // card was lost on death, give it back on respawn
+        public final Map<String, Long> trialCooldowns = new HashMap<>(); // trial rank -> time a retry is allowed
         public UUID mainGuild;          // guild shown in their name tag and on the card
         public UUID sponsoredBy;        // a King/Lord sponsored them to found one guild
         public UUID sponsorKingdom;
@@ -36,6 +37,9 @@ public class GuildData extends SavedData {
             t.putInt("exp", exp);
             t.putString("trial", trialRank);
             t.putBoolean("cardPending", cardPending);
+            CompoundTag cd = new CompoundTag();
+            trialCooldowns.forEach(cd::putLong);
+            t.put("trialCooldowns", cd);
             if (mainGuild != null) t.putUUID("mainGuild", mainGuild);
             if (sponsoredBy != null) t.putUUID("sponsoredBy", sponsoredBy);
             if (sponsorKingdom != null) t.putUUID("sponsorKingdom", sponsorKingdom);
@@ -48,6 +52,8 @@ public class GuildData extends SavedData {
             m.exp = t.getInt("exp");
             m.trialRank = t.getString("trial");
             m.cardPending = t.getBoolean("cardPending");
+            CompoundTag cd = t.getCompound("trialCooldowns");
+            for (String k : cd.getAllKeys()) m.trialCooldowns.put(k, cd.getLong(k));
             if (t.hasUUID("mainGuild")) m.mainGuild = t.getUUID("mainGuild");
             if (t.hasUUID("sponsoredBy")) m.sponsoredBy = t.getUUID("sponsoredBy");
             if (t.hasUUID("sponsorKingdom")) m.sponsorKingdom = t.getUUID("sponsorKingdom");
