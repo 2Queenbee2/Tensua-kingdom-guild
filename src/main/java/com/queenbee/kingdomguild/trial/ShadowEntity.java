@@ -60,7 +60,7 @@ public class ShadowEntity extends Monster {
     final List<String> skills = new ArrayList<>();
     final List<Integer> modes = new ArrayList<>();
     final List<Long> nextUse = new ArrayList<>();
-    ItemStack melee = ItemStack.EMPTY, bow = ItemStack.EMPTY, shield = ItemStack.EMPTY;
+    ItemStack melee = ItemStack.EMPTY, bow = ItemStack.EMPTY, shield = ItemStack.EMPTY, arrows = new ItemStack(Items.ARROW);
     UUID challenger;
     private boolean topUp = true;
 
@@ -134,6 +134,19 @@ public class ShadowEntity extends Monster {
             else if (st.getItem() instanceof ShieldItem) { if (score(st) > score(s.shield)) s.shield = st.copyWithCount(1); }
             else if (meleeDamage(st) > 1.0 && (s.melee.isEmpty() || meleeDamage(st) + score(st) * 0.01 > meleeDamage(s.melee) + score(s.melee) * 0.01)) s.melee = st.copyWithCount(1);
         }
+        // arrows: the kind they carry most, but tipped arrows only at level 1 (Poison II -> Poison). No arrows, no bow.
+        ItemStack bestArrows = ItemStack.EMPTY;
+        java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+        java.util.Map<String, ItemStack> kinds = new java.util.HashMap<>();
+        for (ItemStack st : all) {
+            if (!(st.getItem() instanceof net.minecraft.world.item.ArrowItem)) continue;
+            String k = st.getItem() + "|" + String.valueOf(st.get(DataComponents.POTION_CONTENTS));
+            counts.merge(k, st.getCount(), Integer::sum);
+            kinds.putIfAbsent(k, st);
+        }
+        String top = counts.entrySet().stream().max(java.util.Map.Entry.comparingByValue()).map(java.util.Map.Entry::getKey).orElse(null);
+        if (top != null) bestArrows = levelOne(kinds.get(top));
+        if (bestArrows.isEmpty()) s.bow = ItemStack.EMPTY; else s.arrows = bestArrows;
         boolean startRanged = s.style.rangedShare() >= 0.4 && !s.bow.isEmpty() || s.melee.isEmpty();
         s.setItemSlot(EquipmentSlot.MAINHAND, (startRanged ? s.bow : s.melee).copy());
         s.setItemSlot(EquipmentSlot.OFFHAND, s.shield.copy());
@@ -162,6 +175,28 @@ public class ShadowEntity extends Monster {
     private static boolean banned(ItemStack st) {
         return st.is(Items.TOTEM_OF_UNDYING) || st.has(DataComponents.FOOD) || st.has(DataComponents.POTION_CONTENTS)
                 || st.getUseAnimation() == net.minecraft.world.item.UseAnim.EAT || st.getUseAnimation() == net.minecraft.world.item.UseAnim.DRINK;
+    }
+
+    /** A copy of the arrow with any potion knocked down to level 1 (strong_/long_ versions become the base potion). */
+    static ItemStack levelOne(ItemStack arrow) {
+        ItemStack out = arrow.copyWithCount(1);
+        PotionContents pc = out.get(DataComponents.POTION_CONTENTS);
+        if (pc == null) return out;
+        Optional<Holder<net.minecraft.world.item.alchemy.Potion>> potion = pc.potion();
+        if (potion.isPresent()) {
+            ResourceLocation id = potion.get().unwrapKey().map(net.minecraft.resources.ResourceKey::location).orElse(null);
+            if (id != null) {
+                String path = id.getPath().replaceFirst("^(strong|long)_", "");
+                Optional<Holder.Reference<net.minecraft.world.item.alchemy.Potion>> base =
+                        BuiltInRegistries.POTION.getHolder(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), path));
+                if (base.isPresent()) potion = Optional.of(base.get());
+            }
+        }
+        List<MobEffectInstance> custom = new ArrayList<>();
+        for (MobEffectInstance e : pc.customEffects())
+            custom.add(new MobEffectInstance(e.getEffect(), e.getDuration(), 0, e.isAmbient(), e.isVisible(), e.showIcon()));
+        out.set(DataComponents.POTION_CONTENTS, new PotionContents(potion, pc.customColor(), custom));
+        return out;
     }
 
     /** Main-hand attack damage the item gives. */
@@ -216,7 +251,7 @@ public class ShadowEntity extends Monster {
 
     void shootAt(LivingEntity t) {
         ItemStack weapon = getMainHandItem();
-        AbstractArrow arrow = ProjectileUtil.getMobArrow(this, new ItemStack(Items.ARROW), 1.0f, weapon);
+        AbstractArrow arrow = ProjectileUtil.getMobArrow(this, arrows.copy(), 1.0f, weapon);
         double dx = t.getX() - getX(), dy = t.getY(0.3333) - arrow.getY(), dz = t.getZ() - getZ();
         arrow.shoot(dx, dy + Math.sqrt(dx * dx + dz * dz) * 0.2, dz, 2.2f, 4f);
         arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
