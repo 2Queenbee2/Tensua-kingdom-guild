@@ -271,12 +271,13 @@ public class ShadowEntity extends Monster {
     /** The brain: keeps the challenger's usual distance, moves like them, uses its 3 skills when they would. */
     static class FightLikeThem extends Goal {
         private final ShadowEntity s;
-        private int attackCooldown, retreatTicks, strafeTicks, strafeDir = 1, shieldTicks, switchCooldown;
+        private int attackCooldown, strafeTicks, strafeDir = 1, shieldTicks, switchCooldown, lungeCooldown = 40;
         private String held; private int heldMode, heldTicks;
 
         FightLikeThem(ShadowEntity s) { this.s = s; setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP)); }
 
         @Override public boolean canUse() { return s.foe() != null; }
+        @Override public void start() { s.setAggressive(true); }
         @Override public boolean canContinueToUse() { return s.foe() != null; }
         @Override public boolean requiresUpdateEveryTick() { return true; }
 
@@ -328,13 +329,14 @@ public class ShadowEntity extends Monster {
                 CombatRecorder.CombatProfile.SkillUse u = f.skills.get(id);
                 double wantDist = u == null ? -1 : u.avgDistance();
                 double wantHp = u == null ? 1 : u.avgHealth();
-                boolean rangeOk = wantDist < 0 || Math.abs(dist - wantDist) <= Math.max(3, wantDist * 0.5);
-                boolean healthOk = wantHp >= 0.95 || hp <= wantHp + 0.1;   // skills the player only used when hurt wait until hurt
-                if (!rangeOk || !healthOk || !ShadowSkills.ready(s, id, mode)) continue;
+                // aggressive: fires an attack skill whenever it's off cooldown and the target is in sight,
+                // leaning toward the range the player used it at
+                boolean rangeOk = dist <= 20 && (wantDist < 0 || Math.abs(dist - wantDist) <= Math.max(5, wantDist * 0.75));
+                if (!rangeOk || !s.getSensing().hasLineOfSight(t) || !ShadowSkills.ready(s, id, mode)) continue;
                 faceNow(t);
                 if (ShadowSkills.press(s, id, mode)) {
                     double gap = u == null ? 8 : u.avgGapSeconds();
-                    s.nextUse.set(i, now + (long) (Math.max(1.5, gap) * 20 * (0.8 + s.getRandom().nextDouble() * 0.4)));
+                    s.nextUse.set(i, now + (long) (Math.min(6, Math.max(1.5, gap)) * 20 * (0.8 + s.getRandom().nextDouble() * 0.4)));
                     int max = ShadowSkills.maxHeld(s, id);
                     if (max > 0) { held = id; heldMode = mode; heldTicks = Math.min(max, 15 + s.getRandom().nextInt(25)); }
                     return;
@@ -343,28 +345,27 @@ public class ShadowEntity extends Monster {
                 }
             }
 
-            // back off when hurt, the way they do
-            if (retreatTicks > 0) {
-                retreatTicks--;
-                Vec3 away = s.position().subtract(t.position()).normalize().scale(6).add(s.position());
-                s.getNavigation().moveTo(away.x, away.y, away.z, 1.3);
-                return;
-            }
-            if (hp <= f.retreatHealth() && s.getRandom().nextDouble() < f.retreatShare() * 0.2) { retreatTicks = 30 + s.getRandom().nextInt(30); return; }
-
+            // heavy aggro: never backs off, always runs you down
             boolean ranged = s.holdsRanged() && (f.rangedShare() >= 0.25 || s.melee.isEmpty());
-            double want = ranged ? Math.max(6, f.preferredDistance()) : Math.min(Math.max(1.5, f.preferredDistance()), 2.2);
-
-            if (strafeTicks > 0) {
-                strafeTicks--;
-                s.getMoveControl().strafe(dist > want + 1 ? 0.5f : dist < want - 1 ? -0.5f : 0f, 0.6f * strafeDir);
-            } else if (dist > want + 0.5) {
-                s.getNavigation().moveTo(t, dist > want + 6 ? 1.3 : 1.0);   // sprint in from far away
-            } else if (dist < want - 1.5 && ranged) {
-                s.getMoveControl().strafe(-0.6f, 0);
+            if (ranged) {
+                double want = Math.max(6, Math.min(f.preferredDistance(), 12));
+                if (dist > want + 1) s.getNavigation().moveTo(t, 1.4);
+                else if (strafeTicks > 0) { strafeTicks--; s.getMoveControl().strafe(0f, 0.6f * strafeDir); }
+                else { s.getNavigation().stop(); strafeTicks = 20 + s.getRandom().nextInt(20); strafeDir = s.getRandom().nextBoolean() ? 1 : -1; }
             } else {
-                s.getNavigation().stop();
-                if (s.getRandom().nextDouble() < f.strafeShare() * 0.15) { strafeTicks = 15 + s.getRandom().nextInt(25); strafeDir = s.getRandom().nextBoolean() ? 1 : -1; }
+                if (dist > 1.6) s.getNavigation().moveTo(t, 1.5);   // full sprint, every tick
+                else s.getNavigation().stop();
+                // lunge at you from mid range
+                if (lungeCooldown > 0) lungeCooldown--;
+                if (lungeCooldown == 0 && s.onGround() && dist > 3.5 && dist < 9 && s.getSensing().hasLineOfSight(t)) {
+                    Vec3 dir = t.position().subtract(s.position()).normalize();
+                    s.setDeltaMovement(dir.x * 0.9, 0.42, dir.z * 0.9);
+                    s.hasImpulse = true;
+                    lungeCooldown = 50 + s.getRandom().nextInt(30);
+                }
+                // a little side-step at your face if that's how they fight
+                if (dist < 3 && strafeTicks == 0 && s.getRandom().nextDouble() < f.strafeShare() * 0.1) { strafeTicks = 8; strafeDir = s.getRandom().nextBoolean() ? 1 : -1; }
+                if (strafeTicks > 0) { strafeTicks--; s.getMoveControl().strafe(0.4f, 0.5f * strafeDir); }
             }
 
             // attacks

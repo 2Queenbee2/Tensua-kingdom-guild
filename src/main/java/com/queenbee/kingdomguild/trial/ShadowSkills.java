@@ -79,7 +79,7 @@ public final class ShadowSkills {
             for (Object inst : learned) {
                 String id = id(inst);
                 if (blocked(id) || isHealing(id)) continue;   // healing skills are copied separately, not one of the 3
-                if (matches(id, GuildConfig.trials.shadowNonCombatSkills) || !pressable(inst)) continue;   // perception, analysis, passives...
+                if (matches(id, GuildConfig.trials.shadowNonCombatSkills) || !pressable(inst) || !attacks(inst)) continue;   // attack skills only
                 try { if ((boolean) inst.getClass().getMethod("isTemporarySkill").invoke(inst)) continue; } catch (Throwable ignored) {}
                 int modes = 1;
                 try { modes = (int) inst.getClass().getMethod("getModes").invoke(inst); } catch (Throwable ignored) {}
@@ -121,6 +121,54 @@ public final class ShadowSkills {
             }
         } catch (Throwable ignored) {}
         return false;
+    }
+
+    private static final byte[][] ATTACK_MARKERS = {
+            utf8("hurt"), utf8("createSource"), utf8("addFreshEntity"), utf8("explode"),
+            "Projectile".getBytes(), "tensura/entity/magic/".getBytes(), "DamageHelper".getBytes()};
+
+    private static byte[] utf8(String s) {
+        byte[] b = s.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] out = new byte[b.length + 3];
+        out[0] = 1; out[1] = (byte) (b.length >> 8); out[2] = (byte) b.length;
+        System.arraycopy(b, 0, out, 3, b.length);
+        return out;
+    }
+
+    private static boolean contains(byte[] hay, byte[] needle) {
+        outer:
+        for (int i = 0; i <= hay.length - needle.length; i++) {
+            for (int j = 0; j < needle.length; j++) if (hay[i + j] != needle[j]) continue outer;
+            return true;
+        }
+        return false;
+    }
+
+    private static final java.util.Map<Class<?>, Boolean> ATTACK_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** True if the skill's code deals damage (hurts, makes damage sources, fires magic/projectile entities, explodes). */
+    static boolean attacks(Object inst) {
+        try {
+            Object skill = inst.getClass().getMethod("getSkill").invoke(inst);
+            return ATTACK_CACHE.computeIfAbsent(skill.getClass(), cls -> {
+                for (Class<?> c = cls; c != null; c = c.getSuperclass()) {
+                    String n = c.getName();
+                    if (n.startsWith("io.github.manasmods.manascore") || n.equals("java.lang.Object")) break;
+                    String simple = c.getSimpleName();
+                    if (simple.equals("Skill") || simple.equals("TensuraSkill") || simple.equals("Magic") || simple.equals("TensuraMagic")) break;
+                    java.util.List<Class<?>> parts = new java.util.ArrayList<>(java.util.List.of(c));
+                    parts.addAll(java.util.List.of(c.getDeclaredClasses()));
+                    for (Class<?> part : parts) {
+                        try (java.io.InputStream in = part.getClassLoader().getResourceAsStream(part.getName().replace('.', '/') + ".class")) {
+                            if (in == null) continue;
+                            byte[] bytes = in.readAllBytes();
+                            for (byte[] m : ATTACK_MARKERS) if (contains(bytes, m)) return true;
+                        } catch (Throwable ignored) {}
+                    }
+                }
+                return false;
+            });
+        } catch (Throwable t) { return false; }
     }
 
     static boolean isHealing(String id) { return matches(id, GuildConfig.trials.shadowBaseHealingSkills); }
