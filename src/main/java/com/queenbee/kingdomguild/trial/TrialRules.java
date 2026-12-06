@@ -92,5 +92,61 @@ public final class TrialRules {
         p.sendSystemMessage(Component.literal("Totem used (" + (used + 1) + "/" + max + ")." + (left == 0 ? " The next one won't save you." : "")).withStyle(ChatFormatting.GOLD));
     }
 
+    @SubscribeEvent
+    public static void onPearlUse(PlayerInteractEvent.RightClickItem e) {
+        if (!inTrial(e.getEntity())) return;
+        ItemStack st = e.getItemStack();
+        if (st.getItem() instanceof net.minecraft.world.item.EnderpearlItem || st.is(net.minecraft.world.item.Items.CHORUS_FRUIT)) {
+            e.setCanceled(true);
+            warn(e.getEntity(), "Teleporting isn't allowed during a trial.");
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPearlLand(net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderPearl e) {
+        if (e.getPlayer() != null && inTrial(e.getPlayer())) e.setCanceled(true);   // a pearl thrown just before the trial
+    }
+
+    @SubscribeEvent
+    public static void onChorus(net.neoforged.neoforge.event.entity.EntityTeleportEvent.ChorusFruit e) {
+        if (e.getEntityLiving() instanceof Player p && inTrial(p)) e.setCanceled(true);
+    }
+
+    /** Stops building skills (earth walls, block shaping...) during a trial, for the challenger and the Shadow. */
+    public static void hookSkills() {
+        try {
+            Class<?> events = Class.forName("io.github.manasmods.manascore.skill.api.SkillEvents");
+            Class<?> listenerType = Class.forName("io.github.manasmods.manascore.skill.api.SkillEvents$SkillActivationEvent");
+            Object event = events.getField("ACTIVATE_SKILL").get(null);
+            Class<?> er = Class.forName("dev.architectury.event.EventResult");
+            Object pass = er.getMethod("pass").invoke(null);
+            Object deny = er.getMethod("interruptFalse").invoke(null);
+            Object listener = java.lang.reflect.Proxy.newProxyInstance(TrialRules.class.getClassLoader(), new Class<?>[]{listenerType}, (proxy, method, args) -> {
+                if (method.getName().equals("activateSkill") && args != null && args.length >= 2) {
+                    try {
+                        boolean inArena = args[1] instanceof ServerPlayer p ? TrialService.inTrial(p.getUUID())
+                                : args[1] instanceof net.minecraft.world.entity.Entity ent && ent.getTags().contains(TrialService.BOSS_TAG);
+                        if (!inArena) return pass;
+                        Object inst = args[0].getClass().getMethod("get").invoke(args[0]);
+                        String id = inst == null ? "" : String.valueOf(inst.getClass().getMethod("getSkillId").invoke(inst));
+                        if (ShadowSkills.bannedInTrial(id)) {
+                            if (args[1] instanceof Player p) warn(p, "Building skills don't work during a trial.");
+                            return deny;
+                        }
+                    } catch (Throwable ignored) {}
+                    return pass;
+                }
+                if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
+                if (method.getName().equals("equals")) return proxy == args[0];
+                if (method.getName().equals("toString")) return "KingdomGuild trial skill rules";
+                return pass;
+            });
+            Class.forName("dev.architectury.event.Event").getMethod("register", Object.class).invoke(event, listener);
+        } catch (ClassNotFoundException ignored) {
+        } catch (Throwable t) {
+            com.queenbee.kingdomguild.KingdomGuild.LOG.warn("Couldn't hook trial skill rules: {}", t.toString());
+        }
+    }
+
     private TrialRules() {}
 }

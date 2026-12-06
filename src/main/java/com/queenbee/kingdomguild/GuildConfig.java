@@ -141,8 +141,12 @@ public final class GuildConfig {
     public static class Trials {
         public String _readme = "SS/SSS trials (need OWASkillLock + God Mode). The challenger fights their own Shadow: a copy of themselves as they are when the trial starts "
                 + "(skin, gear, stats, energy, current race) that fights the way the guild recorded them fighting since rank F, using 3 of their current combat skills. "
-                + "Set the arena with /guildadmin trial setup <SS|SSS> player|boss. During a trial the challenger can't place or break blocks or use buckets/fire, and only maxTotems totems work. shadowPower scales its health and damage. shadowSkillBlocklist: skill ids (or 'mod:*') the Shadow must never pick.";
+                + "Set the arena with /guildadmin trial setup <SS|SSS> player|boss. During a trial the challenger can't place or break blocks, use buckets/fire, ender pearls or chorus fruit, or cast trialBannedSkills, and only maxTotems totems work. shadowPower scales its health and damage. shadowSkillBlocklist: skill ids (or 'mod:*') the Shadow must never pick.";
         public java.util.List<String> shadowSkillBlocklist = new java.util.ArrayList<>();
+        public String _buildingReadme = "Skills that build, break or reshape blocks. Neither the challenger nor the Shadow can use these during a trial. Wildcards allowed.";
+        public java.util.List<String> trialBannedSkills = new java.util.ArrayList<>(java.util.List.of(
+                "*earth_manipulation*", "*earth_domination*", "*molecular_manipulation*", "*earth_magic*", "*earth_lock*",
+                "*liquidize*", "*drainage*", "*freeze*", "*fusionist*", "*degenerate*"));
         public String _healingReadme = "Healing skills the challenger has are always copied to the Shadow (on top of its 3 combat skills) but kept at base level (unmastered) even if the challenger mastered them. Wildcards: '*regeneration*', 'tensura:*'.";
         public java.util.List<String> shadowBaseHealingSkills = new java.util.ArrayList<>(java.util.List.of("*regeneration*", "*heal*", "*recovery*"));
         public java.util.Map<String, Trial> trials = new java.util.LinkedHashMap<>();

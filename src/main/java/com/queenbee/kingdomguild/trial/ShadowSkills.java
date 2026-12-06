@@ -49,8 +49,10 @@ public final class ShadowSkills {
     private static boolean blocked(String id) {
         String low = id.toLowerCase(Locale.ROOT);
         if (low.contains("resist") || low.contains("nullification")) return true;   // passives, never "used"
-        return matches(id, GuildConfig.trials.shadowSkillBlocklist);
+        return matches(id, GuildConfig.trials.shadowSkillBlocklist) || matches(id, GuildConfig.trials.trialBannedSkills);
     }
+
+    public static boolean bannedInTrial(String id) { return matches(id, GuildConfig.trials.trialBannedSkills); }
 
     /** Simple wildcard match: "tensura:healer", "tensura:*", "*regeneration*". */
     static boolean matches(String id, List<String> patterns) {
