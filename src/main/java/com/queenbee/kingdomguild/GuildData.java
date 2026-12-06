@@ -3,21 +3,32 @@ package com.queenbee.kingdomguild;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
-/** World save data: guild members and kingdom guild names. Stored in data/kingdom_guild.dat. */
+/** World save data: players' guild licenses and the guilds themselves. Stored in data/kingdom_guild.dat. */
 public class GuildData extends SavedData {
+
+    /** A player's adventurer license: rank and EXP follow the player across guilds. */
     public static class Member {
         public boolean registered;
         public int exp;
         public String trialRank = "";   // "", "SS" or "SSS"
         public boolean cardPending;     // card was lost on death, give it back on respawn
+        public UUID mainGuild;          // guild shown in their name tag and on the card
+        public UUID sponsoredBy;        // a King/Lord sponsored them to found one guild
+        public UUID sponsorKingdom;
 
         CompoundTag save() {
             CompoundTag t = new CompoundTag();
@@ -25,6 +36,9 @@ public class GuildData extends SavedData {
             t.putInt("exp", exp);
             t.putString("trial", trialRank);
             t.putBoolean("cardPending", cardPending);
+            if (mainGuild != null) t.putUUID("mainGuild", mainGuild);
+            if (sponsoredBy != null) t.putUUID("sponsoredBy", sponsoredBy);
+            if (sponsorKingdom != null) t.putUUID("sponsorKingdom", sponsorKingdom);
             return t;
         }
 
@@ -34,13 +48,61 @@ public class GuildData extends SavedData {
             m.exp = t.getInt("exp");
             m.trialRank = t.getString("trial");
             m.cardPending = t.getBoolean("cardPending");
+            if (t.hasUUID("mainGuild")) m.mainGuild = t.getUUID("mainGuild");
+            if (t.hasUUID("sponsoredBy")) m.sponsoredBy = t.getUUID("sponsoredBy");
+            if (t.hasUUID("sponsorKingdom")) m.sponsorKingdom = t.getUUID("sponsorKingdom");
             return m;
         }
     }
 
+    /** A guild: founded by a king or a sponsored member, given a front desk by staff with /guild add. */
+    public static class Guild {
+        public UUID id;
+        public String name;
+        public UUID master;
+        public String masterName = "";
+        public UUID kingdom;            // kingdom the founder belonged to (may be null)
+        public int exp;
+        public long created;
+        public long renamed;
+        public final Set<UUID> members = new LinkedHashSet<>();
+
+        CompoundTag save() {
+            CompoundTag t = new CompoundTag();
+            t.putUUID("id", id);
+            t.putString("name", name);
+            if (master != null) t.putUUID("master", master);
+            t.putString("masterName", masterName);
+            if (kingdom != null) t.putUUID("kingdom", kingdom);
+            t.putInt("exp", exp);
+            t.putLong("created", created);
+            t.putLong("renamed", renamed);
+            ListTag l = new ListTag();
+            for (UUID u : members) l.add(StringTag.valueOf(u.toString()));
+            t.put("members", l);
+            return t;
+        }
+
+        static Guild load(CompoundTag t) {
+            Guild g = new Guild();
+            g.id = t.getUUID("id");
+            g.name = t.getString("name");
+            if (t.hasUUID("master")) g.master = t.getUUID("master");
+            g.masterName = t.getString("masterName");
+            if (t.hasUUID("kingdom")) g.kingdom = t.getUUID("kingdom");
+            g.exp = t.getInt("exp");
+            g.created = t.getLong("created");
+            g.renamed = t.getLong("renamed");
+            ListTag l = t.getList("members", Tag.TAG_STRING);
+            for (int i = 0; i < l.size(); i++) {
+                try { g.members.add(UUID.fromString(l.getString(i))); } catch (IllegalArgumentException ignored) {}
+            }
+            return g;
+        }
+    }
+
     public final Map<UUID, Member> members = new HashMap<>();
-    public final Map<UUID, String> kingdomGuildNames = new HashMap<>();
-    public final Map<UUID, Long> kingdomNameChanged = new HashMap<>();
+    public final Map<UUID, Guild> guilds = new HashMap<>();
 
     public static GuildData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -51,19 +113,38 @@ public class GuildData extends SavedData {
 
     public Member peek(UUID id) { return members.get(id); }
 
+    public Guild guild(UUID id) { return id == null ? null : guilds.get(id); }
+
+    public Guild byName(String name) {
+        String n = name.trim().toLowerCase(Locale.ROOT);
+        for (Guild g : guilds.values()) if (g.name.toLowerCase(Locale.ROOT).equals(n)) return g;
+        return null;
+    }
+
+    public List<Guild> guildsOf(UUID player) {
+        List<Guild> l = new ArrayList<>();
+        for (Guild g : guilds.values()) if (g.members.contains(player)) l.add(g);
+        l.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
+        return l;
+    }
+
+    public List<Guild> ledBy(UUID player) {
+        List<Guild> l = new ArrayList<>();
+        for (Guild g : guilds.values()) if (player.equals(g.master)) l.add(g);
+        return l;
+    }
+
     public static GuildData load(CompoundTag tag, HolderLookup.Provider provider) {
         GuildData d = new GuildData();
         CompoundTag m = tag.getCompound("members");
         for (String k : m.getAllKeys()) {
             try { d.members.put(UUID.fromString(k), Member.load(m.getCompound(k))); } catch (IllegalArgumentException ignored) {}
         }
-        ListTag names = tag.getList("kingdomNames", Tag.TAG_COMPOUND);
-        for (int i = 0; i < names.size(); i++) {
-            CompoundTag n = names.getCompound(i);
+        ListTag gl = tag.getList("guilds", Tag.TAG_COMPOUND);
+        for (int i = 0; i < gl.size(); i++) {
             try {
-                UUID id = n.getUUID("id");
-                d.kingdomGuildNames.put(id, n.getString("name"));
-                d.kingdomNameChanged.put(id, n.getLong("changed"));
+                Guild g = Guild.load(gl.getCompound(i));
+                d.guilds.put(g.id, g);
             } catch (Exception ignored) {}
         }
         return d;
@@ -74,15 +155,9 @@ public class GuildData extends SavedData {
         CompoundTag m = new CompoundTag();
         members.forEach((id, mem) -> m.put(id.toString(), mem.save()));
         tag.put("members", m);
-        ListTag names = new ListTag();
-        kingdomGuildNames.forEach((id, name) -> {
-            CompoundTag n = new CompoundTag();
-            n.putUUID("id", id);
-            n.putString("name", name);
-            n.putLong("changed", kingdomNameChanged.getOrDefault(id, 0L));
-            names.add(n);
-        });
-        tag.put("kingdomNames", names);
+        ListTag gl = new ListTag();
+        for (Guild g : guilds.values()) gl.add(g.save());
+        tag.put("guilds", gl);
         return tag;
     }
 }

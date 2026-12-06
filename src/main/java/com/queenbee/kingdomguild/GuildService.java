@@ -7,6 +7,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
@@ -15,17 +16,17 @@ import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Shared guild logic: ranks, registration, cards, fees and the guild tag. */
+/** Shared guild logic: player ranks, guilds and their levels, joining, founding, sponsoring, cards, fees and the name tag. */
 public final class GuildService {
 
-    // ---------- ranks ----------
+    // ---------- player ranks (follow the player) ----------
 
     public static List<GuildConfig.RankDef> ranks() { return GuildConfig.ranks.ranks; }
 
-    /** Index into ranks() for this member. */
     public static int rankIndex(GuildData.Member m) {
         List<GuildConfig.RankDef> r = ranks();
         if (m != null && m.trialRank != null && !m.trialRank.isEmpty()) {
@@ -42,7 +43,6 @@ public final class GuildService {
 
     public static GuildConfig.RankDef rank(GuildData.Member m) { return ranks().get(rankIndex(m)); }
 
-    /** Name of the next EXP rank, or "" at the top. */
     public static String nextRankId(GuildData.Member m) {
         List<GuildConfig.RankDef> r = ranks();
         int idx = rankIndex(m);
@@ -51,7 +51,6 @@ public final class GuildService {
         return "";
     }
 
-    /** EXP needed for the next EXP rank, or -1 if the member is at the top EXP rank (or above). */
     public static int nextExp(GuildData.Member m) {
         List<GuildConfig.RankDef> r = ranks();
         int idx = rankIndex(m);
@@ -65,25 +64,87 @@ public final class GuildService {
         return f != null && f.isColor() ? f : fallback;
     }
 
-    // ---------- guild names ----------
+    // ---------- guild levels ----------
 
-    public static String guildName(ServerPlayer p) {
-        Optional<KingdomsBridge.KingdomInfo> k = KingdomsBridge.of(p.getUUID());
-        if (k.isPresent()) {
-            String n = GuildData.get(p.server).kingdomGuildNames.get(k.get().id());
-            if (n != null && !n.isBlank()) return n;
-        }
-        return GuildConfig.general.defaultGuildName;
+    public static GuildConfig.LevelDef level(GuildData.Guild g) {
+        List<GuildConfig.LevelDef> l = GuildConfig.levels.levels;
+        GuildConfig.LevelDef best = l.get(0);
+        for (GuildConfig.LevelDef d : l) if (g.exp >= d.exp && d.level >= best.level) best = d;
+        return best;
     }
 
-    /** The prefix shown before the player's name, or null when they are not a guild member. */
+    /** Guild EXP needed for the next level, or -1 at max level. */
+    public static int nextLevelExp(GuildData.Guild g) {
+        int cur = level(g).level;
+        int next = -1;
+        for (GuildConfig.LevelDef d : GuildConfig.levels.levels) {
+            if (d.level > cur && (next < 0 || d.exp < next)) next = d.exp;
+        }
+        return next;
+    }
+
+    public static void addGuildExp(MinecraftServer server, GuildData.Guild g, int amount) {
+        GuildData data = GuildData.get(server);
+        int before = level(g).level;
+        g.exp = Math.max(0, g.exp + amount);
+        data.setDirty();
+        GuildConfig.LevelDef after = level(g);
+        if (after.level > before) {
+            Component msg = Component.literal(g.name + " reached guild level " + after.level + "! ")
+                    .withStyle(ChatFormatting.GOLD)
+                    .append(Component.literal("Members: " + after.maxMembers + ", open bounties: " + after.maxBounties + ".").withStyle(ChatFormatting.YELLOW));
+            for (UUID u : g.members) {
+                ServerPlayer p = server.getPlayerList().getPlayer(u);
+                if (p != null) p.sendSystemMessage(msg);
+            }
+        }
+    }
+
+    // ---------- names ----------
+
+    /** Name of the player's main guild, or null if they are in no guild. */
+    public static String mainGuildName(ServerPlayer p) {
+        GuildData.Guild g = mainGuild(p);
+        return g == null ? null : g.name;
+    }
+
+    public static GuildData.Guild mainGuild(ServerPlayer p) {
+        GuildData data = GuildData.get(p.server);
+        GuildData.Member m = data.peek(p.getUUID());
+        if (m == null) return null;
+        GuildData.Guild g = data.guild(m.mainGuild);
+        if (g != null && g.members.contains(p.getUUID())) return g;
+        List<GuildData.Guild> mine = data.guildsOf(p.getUUID());
+        if (mine.isEmpty()) return null;
+        m.mainGuild = mine.get(0).id;
+        data.setDirty();
+        return mine.get(0);
+    }
+
+    /** Problem with a proposed guild name, or null if it's fine. */
+    public static String checkName(GuildData data, String name, GuildData.Guild renaming) {
+        GuildConfig.General g = GuildConfig.general;
+        if (name.length() < g.guildNameMinLength || name.length() > g.guildNameMaxLength)
+            return "Guild names must be " + g.guildNameMinLength + "-" + g.guildNameMaxLength + " characters.";
+        if (!name.matches("[A-Za-z0-9 '\\-]+")) return "Use letters, numbers, spaces, apostrophes and dashes only.";
+        String lower = name.toLowerCase(Locale.ROOT);
+        for (String w : g.blockedNameWords) if (!w.isBlank() && lower.contains(w.toLowerCase(Locale.ROOT))) return "That name is not allowed.";
+        GuildData.Guild other = data.byName(name);
+        if (other != null && other != renaming) return "A guild called \"" + other.name + "\" already exists.";
+        return null;
+    }
+
+    public static String cleanName(String raw) { return raw.replaceAll("\\s+", " ").trim(); }
+
+    /** The prefix shown before the player's name, or null when they have no guild. */
     public static MutableComponent tag(ServerPlayer p) {
         if (!GuildConfig.general.showGuildTag) return null;
         GuildData.Member m = GuildData.get(p.server).peek(p.getUUID());
         if (m == null || !m.registered) return null;
-        ChatFormatting tagColor = color(GuildConfig.general.guildTagColor, ChatFormatting.GOLD);
+        String name = mainGuildName(p);
+        if (name == null) return null;
         MutableComponent c = Component.literal("[").withStyle(ChatFormatting.DARK_GRAY)
-                .append(Component.literal(guildName(p)).withStyle(tagColor));
+                .append(Component.literal(name).withStyle(color(GuildConfig.general.guildTagColor, ChatFormatting.GOLD)));
         if (GuildConfig.general.showRankInTag) {
             GuildConfig.RankDef r = rank(m);
             c.append(Component.literal(" " + r.id).withStyle(color(r.color, ChatFormatting.WHITE)));
@@ -91,16 +152,22 @@ public final class GuildService {
         return c.append(Component.literal("] ").withStyle(ChatFormatting.DARK_GRAY));
     }
 
-    /** Key that changes whenever the tag would look different. */
     public static String tagKey(ServerPlayer p) {
         GuildData.Member m = GuildData.get(p.server).peek(p.getUUID());
         if (m == null || !m.registered || !GuildConfig.general.showGuildTag) return "";
-        return guildName(p) + "|" + rankIndex(m) + "|" + GuildConfig.general.showRankInTag + "|" + GuildConfig.general.guildTagColor;
+        return mainGuildName(p) + "|" + rankIndex(m) + "|" + GuildConfig.general.showRankInTag + "|" + GuildConfig.general.guildTagColor;
     }
 
     public static void refreshName(ServerPlayer p) {
         p.refreshDisplayName();
         p.refreshTabListName();
+    }
+
+    public static void refreshMembers(MinecraftServer server, GuildData.Guild g) {
+        for (UUID u : g.members) {
+            ServerPlayer p = server.getPlayerList().getPlayer(u);
+            if (p != null) refreshName(p);
+        }
     }
 
     // ---------- fees ----------
@@ -116,7 +183,6 @@ public final class GuildService {
         return id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
     }
 
-    /** Takes the fee from the player's inventory. Returns false (and takes nothing) if they can't pay. */
     public static boolean takeFee(ServerPlayer p, GuildConfig.Fee fee) {
         if (fee == null || fee.isFree() || p.isCreative()) return true;
         Item item = feeItem(fee);
@@ -158,7 +224,6 @@ public final class GuildService {
         if (!p.getInventory().add(card)) p.drop(card, false);
     }
 
-    /** Keeps the rank shown on the player's own cards up to date. */
     public static void updateCards(ServerPlayer p) {
         GuildData.Member m = GuildData.get(p.server).peek(p.getUUID());
         if (m == null) return;
@@ -175,40 +240,69 @@ public final class GuildService {
     public static void openCard(ServerPlayer p) {
         GuildData.Member m = GuildData.get(p.server).peek(p.getUUID());
         if (m == null || !m.registered) {
-            p.sendSystemMessage(Component.literal("You are not a guild member. Visit a guild receptionist to register.").withStyle(ChatFormatting.RED));
+            p.sendSystemMessage(Component.literal("You don't have a guild license yet. Join a guild at one of its receptionists.").withStyle(ChatFormatting.RED));
             return;
         }
         GuildConfig.RankDef r = rank(m);
         String kingdom = KingdomsBridge.of(p.getUUID()).map(KingdomsBridge.KingdomInfo::name).orElse("No kingdom");
+        String guild = mainGuildName(p);
         Integer color = color(r.color, ChatFormatting.WHITE).getColor();
-        PacketDistributor.sendToPlayer(p, new OpenCardPayload(p.getGameProfile().getName(), kingdom, guildName(p),
+        PacketDistributor.sendToPlayer(p, new OpenCardPayload(p.getGameProfile().getName(), kingdom, guild == null ? "No guild" : guild,
                 r.id, color == null ? 0xFFFFFF : color, m.exp, nextExp(m), nextRankId(m)));
     }
 
-    // ---------- registration ----------
+    // ---------- membership ----------
 
-    public static void register(ServerPlayer p) {
+    /** Joins a guild at its receptionist. Issues the license (card) on first join. */
+    public static void join(ServerPlayer p, GuildData.Guild g) {
         GuildData data = GuildData.get(p.server);
         GuildData.Member m = data.member(p.getUUID());
-        if (m.registered) { p.sendSystemMessage(Component.literal("You are already a guild member.").withStyle(ChatFormatting.YELLOW)); return; }
-        if (GuildConfig.general.requireKingdomToRegister && KingdomsBridge.of(p.getUUID()).isEmpty()) {
-            p.sendSystemMessage(Component.literal("You must belong to a kingdom to join the guild.").withStyle(ChatFormatting.RED));
+        if (g.members.contains(p.getUUID())) { p.sendSystemMessage(Component.literal("You're already a member of " + g.name + ".").withStyle(ChatFormatting.YELLOW)); return; }
+        if (data.guildsOf(p.getUUID()).size() >= GuildConfig.general.maxGuildsPerPlayer) {
+            p.sendSystemMessage(Component.literal("You can be in at most " + GuildConfig.general.maxGuildsPerPlayer + " guilds. Leave one first.").withStyle(ChatFormatting.RED));
             return;
         }
-        if (!takeFee(p, GuildConfig.general.registrationFee)) {
-            p.sendSystemMessage(Component.literal("You need " + feeText(GuildConfig.general.registrationFee) + " to register.").withStyle(ChatFormatting.RED));
+        GuildConfig.LevelDef lvl = level(g);
+        if (g.members.size() >= lvl.maxMembers) {
+            p.sendSystemMessage(Component.literal(g.name + " is full (" + lvl.maxMembers + " members at level " + lvl.level + ").").withStyle(ChatFormatting.RED));
             return;
         }
+        if (GuildConfig.general.requireKingdomToJoin && KingdomsBridge.of(p.getUUID()).isEmpty()) {
+            p.sendSystemMessage(Component.literal("You must belong to a kingdom to join a guild.").withStyle(ChatFormatting.RED));
+            return;
+        }
+        boolean first = !m.registered;
+        if (first && !takeFee(p, GuildConfig.general.registrationFee)) {
+            p.sendSystemMessage(Component.literal("Your guild license costs " + feeText(GuildConfig.general.registrationFee) + ".").withStyle(ChatFormatting.RED));
+            return;
+        }
+        g.members.add(p.getUUID());
+        if (m.mainGuild == null || data.guild(m.mainGuild) == null) m.mainGuild = g.id;
         m.registered = true;
         data.setDirty();
-        giveCard(p);
+        if (first) giveCard(p);
         refreshName(p);
-        p.sendSystemMessage(Component.literal("Welcome to the " + guildName(p) + "! You start at rank " + rank(m).id + ".").withStyle(ChatFormatting.GREEN));
+        p.sendSystemMessage(Component.literal("Welcome to " + g.name + "!" + (first ? " Here is your Guild Card. You start at rank " + rank(m).id + "." : "")).withStyle(ChatFormatting.GREEN));
+    }
+
+    public static void leave(ServerPlayer p, GuildData.Guild g) {
+        GuildData data = GuildData.get(p.server);
+        if (!g.members.contains(p.getUUID())) { p.sendSystemMessage(Component.literal("You're not in " + g.name + ".").withStyle(ChatFormatting.RED)); return; }
+        if (p.getUUID().equals(g.master)) {
+            p.sendSystemMessage(Component.literal("You lead " + g.name + ". Hand it over with /guild transfer or disband it with /guild disband.").withStyle(ChatFormatting.RED));
+            return;
+        }
+        g.members.remove(p.getUUID());
+        GuildData.Member m = data.member(p.getUUID());
+        if (g.id.equals(m.mainGuild)) m.mainGuild = null;
+        data.setDirty();
+        refreshName(p);
+        p.sendSystemMessage(Component.literal("You left " + g.name + ".").withStyle(ChatFormatting.YELLOW));
     }
 
     public static void replaceCard(ServerPlayer p) {
         GuildData.Member m = GuildData.get(p.server).peek(p.getUUID());
-        if (m == null || !m.registered) { p.sendSystemMessage(Component.literal("You are not a guild member.").withStyle(ChatFormatting.RED)); return; }
+        if (m == null || !m.registered) { p.sendSystemMessage(Component.literal("You don't have a guild license yet.").withStyle(ChatFormatting.RED)); return; }
         if (hasOwnCard(p)) { p.sendSystemMessage(Component.literal("You already carry your Guild Card.").withStyle(ChatFormatting.YELLOW)); return; }
         if (!takeFee(p, GuildConfig.general.replacementCardFee)) {
             p.sendSystemMessage(Component.literal("A replacement card costs " + feeText(GuildConfig.general.replacementCardFee) + ".").withStyle(ChatFormatting.RED));
@@ -216,6 +310,68 @@ public final class GuildService {
         }
         giveCard(p);
         p.sendSystemMessage(Component.literal("Here is your new Guild Card.").withStyle(ChatFormatting.GREEN));
+    }
+
+    // ---------- founding and sponsoring ----------
+
+    public static boolean isSponsorRank(KingdomsBridge.KingdomInfo k, UUID player) {
+        if (k.isKing(player)) return GuildConfig.general.sponsorKingdomRanks.stream().anyMatch(r -> r.equalsIgnoreCase("KING"));
+        return GuildConfig.general.sponsorKingdomRanks.stream().anyMatch(r -> r.equalsIgnoreCase(k.rank()));
+    }
+
+    /** Founds a guild. Allowed for kings, sponsored members and players with kingdom_guild.create. No NPC needed. */
+    public static GuildData.Guild create(ServerPlayer p, String rawName) {
+        GuildData data = GuildData.get(p.server);
+        GuildData.Member m = data.member(p.getUUID());
+        Optional<KingdomsBridge.KingdomInfo> k = KingdomsBridge.of(p.getUUID());
+        boolean king = k.isPresent() && k.get().isKing(p.getUUID());
+        boolean perm = GuildPermissions.has(p, GuildPermissions.CREATE);
+        boolean sponsored = m.sponsoredBy != null && (m.sponsorKingdom == null || (k.isPresent() && k.get().id().equals(m.sponsorKingdom)));
+        if (!king && !perm && !sponsored) {
+            p.sendSystemMessage(Component.literal("Only a king can found a guild, or a member sponsored by their King or a Lord (/sponsor).").withStyle(ChatFormatting.RED));
+            return null;
+        }
+        if (!perm && data.ledBy(p.getUUID()).size() >= GuildConfig.general.maxGuildsLedPerPlayer) {
+            p.sendSystemMessage(Component.literal("You already lead " + GuildConfig.general.maxGuildsLedPerPlayer + " guild(s).").withStyle(ChatFormatting.RED));
+            return null;
+        }
+        if (!perm && data.guildsOf(p.getUUID()).size() >= GuildConfig.general.maxGuildsPerPlayer) {
+            p.sendSystemMessage(Component.literal("You're in too many guilds to found another. Leave one first.").withStyle(ChatFormatting.RED));
+            return null;
+        }
+        String name = cleanName(rawName);
+        String problem = checkName(data, name, null);
+        if (problem != null) { p.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.RED)); return null; }
+        if (!takeFee(p, GuildConfig.general.guildCreateFee)) {
+            p.sendSystemMessage(Component.literal("Founding a guild costs " + feeText(GuildConfig.general.guildCreateFee) + ".").withStyle(ChatFormatting.RED));
+            return null;
+        }
+        GuildData.Guild g = new GuildData.Guild();
+        g.id = UUID.randomUUID();
+        g.name = name;
+        g.master = p.getUUID();
+        g.masterName = p.getGameProfile().getName();
+        g.kingdom = k.map(KingdomsBridge.KingdomInfo::id).orElse(null);
+        g.created = System.currentTimeMillis();
+        g.members.add(p.getUUID());
+        data.guilds.put(g.id, g);
+
+        boolean first = !m.registered;
+        m.registered = true;
+        if (m.mainGuild == null || data.guild(m.mainGuild) == null) m.mainGuild = g.id;
+        if (!king && !perm) { m.sponsoredBy = null; m.sponsorKingdom = null; } // sponsorship used up
+        data.setDirty();
+        if (first) giveCard(p);
+        refreshName(p);
+        p.sendSystemMessage(Component.literal("You founded " + name + "! ").withStyle(ChatFormatting.GREEN)
+                .append(Component.literal("Open a ticket so staff can set up its receptionist (/guild add " + name + ").").withStyle(ChatFormatting.GRAY)));
+        KingdomGuild.LOG.info("{} founded guild \"{}\"", p.getGameProfile().getName(), name);
+        return g;
+    }
+
+    public static boolean isMember(UUID id, MinecraftServer server) {
+        GuildData.Member m = GuildData.get(server).peek(id);
+        return m != null && m.registered;
     }
 
     public static void addExp(ServerPlayer p, int amount) {
@@ -233,11 +389,6 @@ public final class GuildService {
         }
         updateCards(p);
         refreshName(p);
-    }
-
-    public static boolean isMember(UUID id, net.minecraft.server.MinecraftServer server) {
-        GuildData.Member m = GuildData.get(server).peek(id);
-        return m != null && m.registered;
     }
 
     private GuildService() {}

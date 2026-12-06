@@ -7,18 +7,33 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-public record OpenReceptionPayload(String npcName, String guild, boolean registered, boolean hasCard, String regFee, String cardFee)
-        implements CustomPacketPayload {
+public record OpenReceptionPayload(String guildId, String npcName, String guild, int level, int members, int maxMembers,
+                                   boolean isMember, boolean isMain, boolean isMaster, boolean licensed, boolean hasCard,
+                                   String regFee, String cardFee) implements CustomPacketPayload {
     public static final Type<OpenReceptionPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(KingdomGuild.MODID, "open_reception"));
 
-    public static final StreamCodec<ByteBuf, OpenReceptionPayload> CODEC = StreamCodec.composite(
-            ByteBufCodecs.STRING_UTF8, OpenReceptionPayload::npcName,
-            ByteBufCodecs.STRING_UTF8, OpenReceptionPayload::guild,
-            ByteBufCodecs.BOOL, OpenReceptionPayload::registered,
-            ByteBufCodecs.BOOL, OpenReceptionPayload::hasCard,
-            ByteBufCodecs.STRING_UTF8, OpenReceptionPayload::regFee,
-            ByteBufCodecs.STRING_UTF8, OpenReceptionPayload::cardFee,
-            OpenReceptionPayload::new);
+    public static final StreamCodec<ByteBuf, OpenReceptionPayload> CODEC = StreamCodec.of(
+            (buf, p) -> {
+                ByteBufCodecs.STRING_UTF8.encode(buf, p.guildId);
+                ByteBufCodecs.STRING_UTF8.encode(buf, p.npcName);
+                ByteBufCodecs.STRING_UTF8.encode(buf, p.guild);
+                ByteBufCodecs.VAR_INT.encode(buf, p.level);
+                ByteBufCodecs.VAR_INT.encode(buf, p.members);
+                ByteBufCodecs.VAR_INT.encode(buf, p.maxMembers);
+                ByteBufCodecs.BOOL.encode(buf, p.isMember);
+                ByteBufCodecs.BOOL.encode(buf, p.isMain);
+                ByteBufCodecs.BOOL.encode(buf, p.isMaster);
+                ByteBufCodecs.BOOL.encode(buf, p.licensed);
+                ByteBufCodecs.BOOL.encode(buf, p.hasCard);
+                ByteBufCodecs.STRING_UTF8.encode(buf, p.regFee);
+                ByteBufCodecs.STRING_UTF8.encode(buf, p.cardFee);
+            },
+            buf -> new OpenReceptionPayload(
+                    ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
+                    ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
+                    ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.BOOL.decode(buf),
+                    ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.BOOL.decode(buf),
+                    ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf)));
 
     @Override
     public Type<? extends CustomPacketPayload> type() { return TYPE; }

@@ -28,17 +28,32 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class GuildEvents {
-    /** Scoreboard tag that marks an entity as a guild receptionist (also settable with /tag). */
+    /** Scoreboard tag on every receptionist (handy with /tag and selectors); the guild id lives in the entity's data. */
     public static final String RECEPTIONIST_TAG = "kingdom_guild.receptionist";
+    private static final String GUILD_KEY = "kingdom_guild_guild";
 
-    private static final Map<UUID, Long> lastReception = new HashMap<>();
+    private record Visit(UUID guild, long time) {}
+    private static final Map<UUID, Visit> lastReception = new HashMap<>();
     private static final Map<UUID, String> tagCache = new HashMap<>();
 
-    public static boolean isReceptionist(Entity e) { return e.getTags().contains(RECEPTIONIST_TAG); }
+    public static UUID linkedGuild(Entity e) {
+        return e.getPersistentData().hasUUID(GUILD_KEY) ? e.getPersistentData().getUUID(GUILD_KEY) : null;
+    }
 
-    public static boolean recentlyAtReception(ServerPlayer p) {
-        Long t = lastReception.get(p.getUUID());
-        return t != null && System.currentTimeMillis() - t < 120_000L;
+    public static void link(Entity e, UUID guild) {
+        e.getPersistentData().putUUID(GUILD_KEY, guild);
+        e.addTag(RECEPTIONIST_TAG);
+    }
+
+    public static void unlink(Entity e) {
+        e.getPersistentData().remove(GUILD_KEY);
+        e.removeTag(RECEPTIONIST_TAG);
+    }
+
+    /** The guild this player was last shown at a receptionist, if within 2 minutes. */
+    public static UUID recentGuild(ServerPlayer p) {
+        Visit v = lastReception.get(p.getUUID());
+        return v != null && System.currentTimeMillis() - v.time() < 120_000L ? v.guild() : null;
     }
 
     // ---------- receptionists ----------
@@ -49,38 +64,49 @@ public final class GuildEvents {
         Player player = e.getEntity();
         Entity target = e.getTarget();
         ItemStack held = player.getMainHandItem();
+        UUID gid = linkedGuild(target);
 
         if (held.getItem() instanceof GuildSealItem) {
             e.setCanceled(true);
             e.setCancellationResult(InteractionResult.SUCCESS);
             if (!(player instanceof ServerPlayer sp)) return;
-            if (!sp.hasPermissions(2)) { sp.sendSystemMessage(Component.literal("Only admins can use the Guild Seal.").withStyle(ChatFormatting.RED)); return; }
-            if (isReceptionist(target)) {
-                target.removeTag(RECEPTIONIST_TAG);
-                sp.sendSystemMessage(Component.literal(target.getName().getString() + " is no longer a guild receptionist.").withStyle(ChatFormatting.YELLOW));
+            if (!GuildPermissions.has(sp, GuildPermissions.ADD)) { sp.sendSystemMessage(Component.literal("Only staff can use the Guild Seal.").withStyle(ChatFormatting.RED)); return; }
+            GuildData.Guild g = GuildData.get(sp.server).guild(gid);
+            if (sp.isShiftKeyDown() && gid != null) {
+                unlink(target);
+                sp.sendSystemMessage(Component.literal(target.getName().getString() + " is no longer a receptionist.").withStyle(ChatFormatting.YELLOW));
+            } else if (g != null) {
+                sp.sendSystemMessage(Component.literal(target.getName().getString() + " is a receptionist for " + g.name + ". Sneak-click to unlink.").withStyle(ChatFormatting.GOLD));
             } else {
-                target.addTag(RECEPTIONIST_TAG);
-                sp.sendSystemMessage(Component.literal(target.getName().getString() + " is now a guild receptionist.").withStyle(ChatFormatting.GREEN));
+                sp.sendSystemMessage(Component.literal("Not linked to a guild. Look at it and run /guild add <guild name>.").withStyle(ChatFormatting.GRAY));
             }
             return;
         }
 
-        if (!isReceptionist(target)) return;
-        // Let staff edit the NPC: sneak-click in creative skips the guild menu.
-        if (player.isCreative() && player.isShiftKeyDown()) return;
-
+        if (gid == null) return;
+        if (player.isCreative() && player.isShiftKeyDown()) return; // let staff edit the NPC
         e.setCanceled(true);
         e.setCancellationResult(InteractionResult.SUCCESS);
         if (!(player instanceof ServerPlayer sp)) return;
-        openReception(sp, target);
+        GuildData.Guild g = GuildData.get(sp.server).guild(gid);
+        if (g == null) {
+            sp.sendSystemMessage(Component.literal("This guild no longer exists.").withStyle(ChatFormatting.GRAY));
+            return;
+        }
+        openReception(sp, target, g);
     }
 
-    public static void openReception(ServerPlayer sp, Entity npc) {
-        lastReception.put(sp.getUUID(), System.currentTimeMillis());
-        GuildData.Member m = GuildData.get(sp.server).peek(sp.getUUID());
-        boolean registered = m != null && m.registered;
+    public static void openReception(ServerPlayer sp, Entity npc, GuildData.Guild g) {
+        lastReception.put(sp.getUUID(), new Visit(g.id, System.currentTimeMillis()));
+        GuildData data = GuildData.get(sp.server);
+        GuildData.Member m = data.peek(sp.getUUID());
+        boolean licensed = m != null && m.registered;
+        GuildConfig.LevelDef lvl = GuildService.level(g);
+        GuildData.Guild main = GuildService.mainGuild(sp);
         PacketDistributor.sendToPlayer(sp, new OpenReceptionPayload(
-                npc.getName().getString(), GuildService.guildName(sp), registered, GuildService.hasOwnCard(sp),
+                g.id.toString(), npc.getName().getString(), g.name, lvl.level, g.members.size(), lvl.maxMembers,
+                g.members.contains(sp.getUUID()), main != null && main.id.equals(g.id), sp.getUUID().equals(g.master),
+                licensed, GuildService.hasOwnCard(sp),
                 GuildService.feeText(GuildConfig.general.registrationFee),
                 GuildService.feeText(GuildConfig.general.replacementCardFee)));
     }

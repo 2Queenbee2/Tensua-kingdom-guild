@@ -3,23 +3,47 @@ package com.queenbee.kingdomguild;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
 
-import java.util.Collection;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Predicate;
 
 public final class GuildCommands {
+
+    private static final SuggestionProvider<CommandSourceStack> ALL_GUILDS = (c, b) ->
+            SharedSuggestionProvider.suggest(GuildData.get(c.getSource().getServer()).guilds.values().stream().map(g -> g.name), b);
+    private static final SuggestionProvider<CommandSourceStack> MY_GUILDS = (c, b) -> {
+        ServerPlayer p = c.getSource().getPlayer();
+        if (p == null) return b.buildFuture();
+        return SharedSuggestionProvider.suggest(GuildData.get(p.server).guildsOf(p.getUUID()).stream().map(g -> g.name), b);
+    };
+
+    private static Predicate<CommandSourceStack> perm(PermissionNode<Boolean> node) {
+        return s -> s.getPlayer() == null ? s.hasPermission(2) : GuildPermissions.has(s.getPlayer(), node);
+    }
 
     public static void register(RegisterCommandsEvent e) {
         CommandDispatcher<CommandSourceStack> d = e.getDispatcher();
@@ -27,88 +51,149 @@ public final class GuildCommands {
         d.register(Commands.literal("guild")
                 .executes(GuildCommands::info)
                 .then(Commands.literal("card").executes(c -> { GuildService.openCard(c.getSource().getPlayerOrException()); return 1; }))
-                .then(Commands.literal("name")
-                        .executes(GuildCommands::showName)
-                        .then(Commands.literal("reset").executes(GuildCommands::resetName))
-                        .then(Commands.argument("name", StringArgumentType.greedyString()).executes(GuildCommands::setName))));
+                .then(Commands.literal("list").executes(GuildCommands::list))
+                .then(Commands.literal("info").then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(GuildCommands::guildInfo)))
+                .then(Commands.literal("create").then(Commands.argument("name", StringArgumentType.greedyString()).executes(c -> {
+                    GuildService.create(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "name"));
+                    return 1;
+                })))
+                .then(Commands.literal("main").then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(MY_GUILDS).executes(GuildCommands::setMain)))
+                .then(Commands.literal("leave").then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(MY_GUILDS).executes(c -> {
+                    ServerPlayer p = c.getSource().getPlayerOrException();
+                    GuildData.Guild g = find(c, "guild");
+                    if (g != null) GuildService.leave(p, g);
+                    return 1;
+                })))
+                .then(Commands.literal("rename").then(Commands.argument("name", StringArgumentType.greedyString()).executes(GuildCommands::rename)))
+                .then(Commands.literal("transfer").then(Commands.argument("player", EntityArgument.player()).executes(GuildCommands::transfer)))
+                .then(Commands.literal("kick").then(Commands.argument("player", EntityArgument.player()).executes(GuildCommands::kick)))
+                .then(Commands.literal("disband").then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(MY_GUILDS).executes(GuildCommands::disband)))
+                .then(Commands.literal("sponsor").then(Commands.argument("player", EntityArgument.player()).executes(GuildCommands::sponsor)))
+                .then(Commands.literal("add").requires(perm(GuildPermissions.ADD))
+                        .then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(GuildCommands::addNpc)))
+                .then(Commands.literal("unlink").requires(perm(GuildPermissions.ADD)).executes(GuildCommands::unlinkNpc)));
 
-        d.register(Commands.literal("guildadmin")
-                .requires(s -> s.hasPermission(2))
-                .then(Commands.literal("reload").executes(c -> {
-                    GuildConfig.load();
-                    c.getSource().sendSuccess(() -> Component.literal("Kingdom Guild config reloaded."), true);
-                    return 1;
-                }))
-                .then(Commands.literal("exp")
-                        .then(Commands.literal("add").then(Commands.argument("player", EntityArgument.player())
-                                .then(Commands.argument("amount", IntegerArgumentType.integer()).executes(c -> exp(c, false)))))
-                        .then(Commands.literal("set").then(Commands.argument("player", EntityArgument.player())
-                                .then(Commands.argument("amount", IntegerArgumentType.integer(0)).executes(c -> exp(c, true))))))
-                .then(Commands.literal("trial").then(Commands.argument("player", EntityArgument.player())
-                        .then(Commands.argument("rank", StringArgumentType.word())
-                                .suggests((c, b) -> SharedSuggestionProvider.suggest(trialIds(), b))
-                                .executes(GuildCommands::trial))))
-                .then(Commands.literal("register").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
+        d.register(Commands.literal("sponsor").requires(perm(GuildPermissions.SPONSOR))
+                .then(Commands.argument("player", EntityArgument.player()).executes(GuildCommands::sponsor)));
+
+        LiteralArgumentBuilder<CommandSourceStack> admin = Commands.literal("guildadmin").requires(perm(GuildPermissions.ADMIN));
+        admin.then(Commands.literal("reload").executes(c -> {
+            GuildConfig.load();
+            c.getSource().sendSuccess(() -> Component.literal("Kingdom Guild config reloaded."), true);
+            return 1;
+        }));
+        admin.then(Commands.literal("exp")
+                .then(Commands.literal("add").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("amount", IntegerArgumentType.integer()).executes(c -> exp(c, false)))))
+                .then(Commands.literal("set").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("amount", IntegerArgumentType.integer(0)).executes(c -> exp(c, true))))));
+        admin.then(Commands.literal("guildexp")
+                .then(Commands.literal("add").then(Commands.argument("amount", IntegerArgumentType.integer())
+                        .then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(c -> guildExp(c, false)))))
+                .then(Commands.literal("set").then(Commands.argument("amount", IntegerArgumentType.integer(0))
+                        .then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(c -> guildExp(c, true))))));
+        admin.then(Commands.literal("trial").then(Commands.argument("player", EntityArgument.player())
+                .then(Commands.argument("rank", StringArgumentType.word())
+                        .suggests((c, b) -> SharedSuggestionProvider.suggest(trialIds(), b))
+                        .executes(GuildCommands::trial))));
+        admin.then(Commands.literal("card").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
+            ServerPlayer p = EntityArgument.getPlayer(c, "player");
+            if (!GuildService.isMember(p.getUUID(), p.server)) { c.getSource().sendFailure(Component.literal(p.getGameProfile().getName() + " has no guild license.")); return 0; }
+            GuildService.giveCard(p);
+            c.getSource().sendSuccess(() -> Component.literal("Gave " + p.getGameProfile().getName() + " a new Guild Card."), true);
+            return 1;
+        })));
+        admin.then(Commands.literal("player").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
+            ServerPlayer p = EntityArgument.getPlayer(c, "player");
+            c.getSource().sendSuccess(() -> describe(p), false);
+            return 1;
+        })));
+        admin.then(Commands.literal("sponsor").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
+            ServerPlayer p = EntityArgument.getPlayer(c, "player");
+            GuildData data = GuildData.get(p.server);
+            GuildData.Member m = data.member(p.getUUID());
+            m.sponsoredBy = c.getSource().getPlayer() != null ? c.getSource().getPlayer().getUUID() : new UUID(0, 0);
+            m.sponsorKingdom = null;
+            data.setDirty();
+            c.getSource().sendSuccess(() -> Component.literal(p.getGameProfile().getName() + " may now found one guild (/guild create)."), true);
+            return 1;
+        })));
+        admin.then(Commands.literal("delete").then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(c -> {
+            GuildData.Guild g = find(c, "guild");
+            if (g == null) return 0;
+            deleteGuild(c.getSource(), g);
+            return 1;
+        })));
+        admin.then(Commands.literal("setmaster").then(Commands.argument("player", EntityArgument.player())
+                .then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(c -> {
                     ServerPlayer p = EntityArgument.getPlayer(c, "player");
-                    GuildData d2 = GuildData.get(p.server);
-                    d2.member(p.getUUID()).registered = true;
-                    d2.setDirty();
-                    if (!GuildService.hasOwnCard(p)) GuildService.giveCard(p);
+                    GuildData.Guild g = find(c, "guild");
+                    if (g == null) return 0;
+                    GuildData data = GuildData.get(p.server);
+                    g.master = p.getUUID();
+                    g.masterName = p.getGameProfile().getName();
+                    g.members.add(p.getUUID());
+                    data.member(p.getUUID()).registered = true;
+                    data.setDirty();
                     GuildService.refreshName(p);
-                    c.getSource().sendSuccess(() -> Component.literal("Registered " + p.getGameProfile().getName() + " in the guild."), true);
+                    c.getSource().sendSuccess(() -> Component.literal(p.getGameProfile().getName() + " now leads " + g.name + "."), true);
                     return 1;
-                })))
-                .then(Commands.literal("unregister").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
-                    ServerPlayer p = EntityArgument.getPlayer(c, "player");
-                    GuildData d2 = GuildData.get(p.server);
-                    d2.members.remove(p.getUUID());
-                    d2.setDirty();
-                    GuildService.refreshName(p);
-                    c.getSource().sendSuccess(() -> Component.literal("Removed " + p.getGameProfile().getName() + " from the guild (rank and EXP wiped)."), true);
-                    return 1;
-                })))
-                .then(Commands.literal("card").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
-                    ServerPlayer p = EntityArgument.getPlayer(c, "player");
-                    if (!GuildService.isMember(p.getUUID(), p.server)) {
-                        c.getSource().sendFailure(Component.literal(p.getGameProfile().getName() + " is not a guild member."));
-                        return 0;
-                    }
-                    GuildService.giveCard(p);
-                    c.getSource().sendSuccess(() -> Component.literal("Gave " + p.getGameProfile().getName() + " a new Guild Card."), true);
-                    return 1;
-                })))
-                .then(Commands.literal("info").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
-                    ServerPlayer p = EntityArgument.getPlayer(c, "player");
-                    c.getSource().sendSuccess(() -> describe(p), false);
-                    return 1;
-                })))
-                .then(Commands.literal("receptionist").then(Commands.argument("targets", EntityArgument.entities())
-                        .then(Commands.literal("on").executes(c -> receptionist(c, true)))
-                        .then(Commands.literal("off").executes(c -> receptionist(c, false)))))
-                .then(Commands.literal("kingdomname").then(Commands.argument("player", EntityArgument.player())
-                        .then(Commands.literal("reset").executes(c -> adminResetKingdomName(c))))));
+                }))));
+        d.register(admin);
     }
 
-    private static java.util.List<String> trialIds() {
-        java.util.List<String> l = new java.util.ArrayList<>();
+    // ---------- helpers ----------
+
+    private static GuildData.Guild find(CommandContext<CommandSourceStack> c, String arg) {
+        String name = StringArgumentType.getString(c, arg);
+        GuildData.Guild g = GuildData.get(c.getSource().getServer()).byName(GuildService.cleanName(name));
+        if (g == null) c.getSource().sendFailure(Component.literal("No guild called \"" + name + "\". See /guild list."));
+        return g;
+    }
+
+    /** The guild the player leads: their main guild if they lead it, else the first one they lead. */
+    private static GuildData.Guild ledGuild(ServerPlayer p) {
+        GuildData data = GuildData.get(p.server);
+        GuildData.Guild main = GuildService.mainGuild(p);
+        if (main != null && p.getUUID().equals(main.master)) return main;
+        List<GuildData.Guild> led = data.ledBy(p.getUUID());
+        return led.isEmpty() ? null : led.get(0);
+    }
+
+    private static List<String> trialIds() {
+        List<String> l = new ArrayList<>();
         for (GuildConfig.RankDef r : GuildService.ranks()) if (r.trial) l.add(r.id);
         l.add("none");
         return l;
     }
 
     private static Component describe(ServerPlayer p) {
-        GuildData.Member m = GuildData.get(p.server).peek(p.getUUID());
-        if (m == null || !m.registered) return Component.literal(p.getGameProfile().getName() + " is not a guild member.").withStyle(ChatFormatting.GRAY);
-        GuildConfig.RankDef r = GuildService.rank(m);
-        int next = GuildService.nextExp(m);
-        String kingdom = KingdomsBridge.of(p.getUUID()).map(KingdomsBridge.KingdomInfo::name).orElse("none");
-        return Component.literal("== " + p.getGameProfile().getName() + " ==\n").withStyle(ChatFormatting.GOLD)
-                .append(Component.literal("Guild: ").withStyle(ChatFormatting.GRAY)).append(Component.literal(GuildService.guildName(p) + "\n").withStyle(ChatFormatting.WHITE))
-                .append(Component.literal("Kingdom: ").withStyle(ChatFormatting.GRAY)).append(Component.literal(kingdom + "\n").withStyle(ChatFormatting.WHITE))
-                .append(Component.literal("Rank: ").withStyle(ChatFormatting.GRAY)).append(Component.literal(r.id).withStyle(GuildService.color(r.color, ChatFormatting.WHITE), ChatFormatting.BOLD))
-                .append(Component.literal("\nGuild EXP: ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(next < 0 ? m.exp + " (max EXP rank)" : m.exp + " / " + next).withStyle(ChatFormatting.WHITE));
+        GuildData data = GuildData.get(p.server);
+        GuildData.Member m = data.peek(p.getUUID());
+        MutableComponent out = Component.literal("== " + p.getGameProfile().getName() + " ==").withStyle(ChatFormatting.GOLD);
+        if (m == null || !m.registered) {
+            out.append(Component.literal("\nNo guild license yet.").withStyle(ChatFormatting.GRAY));
+        } else {
+            GuildConfig.RankDef r = GuildService.rank(m);
+            int next = GuildService.nextExp(m);
+            out.append(Component.literal("\nRank: ").withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal(r.id).withStyle(GuildService.color(r.color, ChatFormatting.WHITE), ChatFormatting.BOLD))
+                    .append(Component.literal("   EXP: " + (next < 0 ? m.exp + " (max)" : m.exp + " / " + next)).withStyle(ChatFormatting.GRAY));
+        }
+        List<GuildData.Guild> mine = data.guildsOf(p.getUUID());
+        GuildData.Guild main = GuildService.mainGuild(p);
+        out.append(Component.literal("\nGuilds: ").withStyle(ChatFormatting.GRAY));
+        if (mine.isEmpty()) out.append(Component.literal("none").withStyle(ChatFormatting.WHITE));
+        for (int i = 0; i < mine.size(); i++) {
+            GuildData.Guild g = mine.get(i);
+            String extra = (main != null && main.id.equals(g.id) ? " (main)" : "") + (p.getUUID().equals(g.master) ? " (master)" : "");
+            out.append(Component.literal((i > 0 ? ", " : "") + g.name + " Lv" + GuildService.level(g).level + extra).withStyle(ChatFormatting.WHITE));
+        }
+        if (m != null && m.sponsoredBy != null) out.append(Component.literal("\nSponsored: you may found one guild with /guild create <name>.").withStyle(ChatFormatting.AQUA));
+        return out;
     }
+
+    // ---------- player commands ----------
 
     private static int info(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         ServerPlayer p = c.getSource().getPlayerOrException();
@@ -116,17 +201,200 @@ public final class GuildCommands {
         return 1;
     }
 
+    private static int list(CommandContext<CommandSourceStack> c) {
+        GuildData data = GuildData.get(c.getSource().getServer());
+        if (data.guilds.isEmpty()) { c.getSource().sendSuccess(() -> Component.literal("There are no guilds yet.").withStyle(ChatFormatting.GRAY), false); return 0; }
+        MutableComponent out = Component.literal("== Guilds ==").withStyle(ChatFormatting.GOLD);
+        data.guilds.values().stream().sorted((a, b) -> b.exp - a.exp).forEach(g -> {
+            GuildConfig.LevelDef l = GuildService.level(g);
+            out.append(Component.literal("\n" + g.name).withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal("  Lv" + l.level + "  " + g.members.size() + "/" + l.maxMembers + " members  master: " + g.masterName).withStyle(ChatFormatting.GRAY));
+        });
+        c.getSource().sendSuccess(() -> out, false);
+        return 1;
+    }
+
+    private static int guildInfo(CommandContext<CommandSourceStack> c) {
+        GuildData.Guild g = find(c, "guild");
+        if (g == null) return 0;
+        GuildConfig.LevelDef l = GuildService.level(g);
+        int next = GuildService.nextLevelExp(g);
+        String kingdom = "none";
+        MutableComponent out = Component.literal("== " + g.name + " ==").withStyle(ChatFormatting.GOLD)
+                .append(Component.literal("\nGuildmaster: " + g.masterName).withStyle(ChatFormatting.GRAY))
+                .append(Component.literal("\nLevel " + l.level + "  (" + (next < 0 ? g.exp + " guild EXP, max level" : g.exp + " / " + next + " guild EXP") + ")").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal("\nMembers: " + g.members.size() + " / " + l.maxMembers + "   Open bounties allowed: " + l.maxBounties).withStyle(ChatFormatting.GRAY));
+        c.getSource().sendSuccess(() -> out, false);
+        return 1;
+    }
+
+    private static int setMain(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        GuildData.Guild g = find(c, "guild");
+        if (g == null) return 0;
+        if (!g.members.contains(p.getUUID())) { p.sendSystemMessage(Component.literal("You're not in " + g.name + ".").withStyle(ChatFormatting.RED)); return 0; }
+        GuildData data = GuildData.get(p.server);
+        data.member(p.getUUID()).mainGuild = g.id;
+        data.setDirty();
+        GuildService.refreshName(p);
+        p.sendSystemMessage(Component.literal(g.name + " is now your main guild.").withStyle(ChatFormatting.GREEN));
+        return 1;
+    }
+
+    private static int rename(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        GuildData.Guild g = ledGuild(p);
+        if (g == null) { p.sendSystemMessage(Component.literal("You don't lead a guild.").withStyle(ChatFormatting.RED)); return 0; }
+        GuildData data = GuildData.get(p.server);
+        String name = GuildService.cleanName(StringArgumentType.getString(c, "name"));
+        String problem = GuildService.checkName(data, name, g);
+        if (problem != null) { p.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.RED)); return 0; }
+        long wait = GuildConfig.general.guildNameCooldownHours * 3_600_000L - (System.currentTimeMillis() - g.renamed);
+        if (g.renamed > 0 && wait > 0 && !GuildPermissions.has(p, GuildPermissions.ADMIN)) {
+            p.sendSystemMessage(Component.literal("You can rename the guild again in " + (int) Math.ceil(wait / 3_600_000.0) + " hour(s).").withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        String old = g.name;
+        g.name = name;
+        g.renamed = System.currentTimeMillis();
+        data.setDirty();
+        GuildService.refreshMembers(p.server, g);
+        p.sendSystemMessage(Component.literal(old + " is now called " + name + ".").withStyle(ChatFormatting.GREEN));
+        KingdomGuild.LOG.info("{} renamed guild \"{}\" to \"{}\"", p.getGameProfile().getName(), old, name);
+        return 1;
+    }
+
+    private static int transfer(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        ServerPlayer to = EntityArgument.getPlayer(c, "player");
+        GuildData.Guild g = ledGuild(p);
+        if (g == null) { p.sendSystemMessage(Component.literal("You don't lead a guild.").withStyle(ChatFormatting.RED)); return 0; }
+        if (!g.members.contains(to.getUUID())) { p.sendSystemMessage(Component.literal(to.getGameProfile().getName() + " is not a member of " + g.name + ".").withStyle(ChatFormatting.RED)); return 0; }
+        g.master = to.getUUID();
+        g.masterName = to.getGameProfile().getName();
+        GuildData.get(p.server).setDirty();
+        p.sendSystemMessage(Component.literal(to.getGameProfile().getName() + " now leads " + g.name + ".").withStyle(ChatFormatting.GREEN));
+        to.sendSystemMessage(Component.literal("You are now the guildmaster of " + g.name + ".").withStyle(ChatFormatting.GOLD));
+        return 1;
+    }
+
+    private static int kick(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        ServerPlayer who = EntityArgument.getPlayer(c, "player");
+        GuildData.Guild g = ledGuild(p);
+        if (g == null) { p.sendSystemMessage(Component.literal("You don't lead a guild.").withStyle(ChatFormatting.RED)); return 0; }
+        if (who.getUUID().equals(p.getUUID()) || !g.members.remove(who.getUUID())) {
+            p.sendSystemMessage(Component.literal(who.getGameProfile().getName() + " is not a member you can kick.").withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        GuildData data = GuildData.get(p.server);
+        GuildData.Member m = data.member(who.getUUID());
+        if (g.id.equals(m.mainGuild)) m.mainGuild = null;
+        data.setDirty();
+        GuildService.refreshName(who);
+        p.sendSystemMessage(Component.literal("Removed " + who.getGameProfile().getName() + " from " + g.name + ".").withStyle(ChatFormatting.YELLOW));
+        who.sendSystemMessage(Component.literal("You were removed from " + g.name + ".").withStyle(ChatFormatting.RED));
+        return 1;
+    }
+
+    private static int disband(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        GuildData.Guild g = find(c, "guild");
+        if (g == null) return 0;
+        if (!p.getUUID().equals(g.master) && !GuildPermissions.has(p, GuildPermissions.ADMIN)) {
+            p.sendSystemMessage(Component.literal("Only the guildmaster can disband " + g.name + ".").withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        deleteGuild(c.getSource(), g);
+        return 1;
+    }
+
+    private static void deleteGuild(CommandSourceStack src, GuildData.Guild g) {
+        GuildData data = GuildData.get(src.getServer());
+        data.guilds.remove(g.id);
+        for (UUID u : g.members) {
+            GuildData.Member m = data.peek(u);
+            if (m != null && g.id.equals(m.mainGuild)) m.mainGuild = null;
+        }
+        data.setDirty();
+        GuildService.refreshMembers(src.getServer(), g);
+        src.sendSuccess(() -> Component.literal(g.name + " was disbanded. Its receptionists stop working until staff link them to another guild.").withStyle(ChatFormatting.YELLOW), true);
+    }
+
+    private static int sponsor(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        ServerPlayer target = EntityArgument.getPlayer(c, "player");
+        if (!GuildPermissions.has(p, GuildPermissions.SPONSOR)) { p.sendSystemMessage(Component.literal("You can't sponsor guilds.").withStyle(ChatFormatting.RED)); return 0; }
+        Optional<KingdomsBridge.KingdomInfo> k = KingdomsBridge.of(p.getUUID());
+        if (k.isEmpty() || !GuildService.isSponsorRank(k.get(), p.getUUID())) {
+            p.sendSystemMessage(Component.literal("Only a kingdom's " + String.join(" or ", GuildConfig.general.sponsorKingdomRanks).toLowerCase(Locale.ROOT) + " can sponsor a guild.").withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        Optional<KingdomsBridge.KingdomInfo> tk = KingdomsBridge.of(target.getUUID());
+        if (tk.isEmpty() || !tk.get().id().equals(k.get().id())) {
+            p.sendSystemMessage(Component.literal(target.getGameProfile().getName() + " must be a member of your kingdom.").withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        if (target.getUUID().equals(p.getUUID())) { p.sendSystemMessage(Component.literal("You can't sponsor yourself.").withStyle(ChatFormatting.RED)); return 0; }
+        GuildData data = GuildData.get(p.server);
+        GuildData.Member m = data.member(target.getUUID());
+        m.sponsoredBy = p.getUUID();
+        m.sponsorKingdom = k.get().id();
+        data.setDirty();
+        p.sendSystemMessage(Component.literal("You sponsored " + target.getGameProfile().getName() + " to found a guild.").withStyle(ChatFormatting.GREEN));
+        target.sendSystemMessage(Component.literal(p.getGameProfile().getName() + " sponsored you to found a guild! Use /guild create <name>.").withStyle(ChatFormatting.GOLD));
+        return 1;
+    }
+
+    // ---------- staff: NPCs ----------
+
+    private static Entity lookedAt(ServerPlayer p) {
+        Vec3 eye = p.getEyePosition();
+        Vec3 look = p.getViewVector(1f);
+        Vec3 end = eye.add(look.scale(8));
+        AABB box = p.getBoundingBox().expandTowards(look.scale(8)).inflate(1.0);
+        EntityHitResult hit = ProjectileUtil.getEntityHitResult(p, eye, end, box, e -> !e.isSpectator() && !(e instanceof Player), 64.0);
+        return hit == null ? null : hit.getEntity();
+    }
+
+    private static int addNpc(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        GuildData.Guild g = find(c, "guild");
+        if (g == null) return 0;
+        Entity npc = lookedAt(p);
+        if (npc == null) { p.sendSystemMessage(Component.literal("Look at the NPC (within 8 blocks) and run the command again.").withStyle(ChatFormatting.RED)); return 0; }
+        GuildEvents.link(npc, g.id);
+        p.sendSystemMessage(Component.literal(npc.getName().getString() + " is now a receptionist for " + g.name + ".").withStyle(ChatFormatting.GREEN));
+        return 1;
+    }
+
+    private static int unlinkNpc(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        Entity npc = lookedAt(p);
+        if (npc == null || GuildEvents.linkedGuild(npc) == null) { p.sendSystemMessage(Component.literal("Look at a guild receptionist (within 8 blocks).").withStyle(ChatFormatting.RED)); return 0; }
+        GuildEvents.unlink(npc);
+        p.sendSystemMessage(Component.literal(npc.getName().getString() + " is no longer a receptionist.").withStyle(ChatFormatting.YELLOW));
+        return 1;
+    }
+
+    // ---------- admin ----------
+
     private static int exp(CommandContext<CommandSourceStack> c, boolean set) throws CommandSyntaxException {
         ServerPlayer p = EntityArgument.getPlayer(c, "player");
         int amount = IntegerArgumentType.getInteger(c, "amount");
-        if (set) {
-            GuildData.Member m = GuildData.get(p.server).member(p.getUUID());
-            GuildService.addExp(p, amount - m.exp);
-        } else {
-            GuildService.addExp(p, amount);
-        }
-        int now = GuildData.get(p.server).member(p.getUUID()).exp;
-        c.getSource().sendSuccess(() -> Component.literal(p.getGameProfile().getName() + " now has " + now + " guild EXP."), true);
+        GuildData.Member m = GuildData.get(p.server).member(p.getUUID());
+        GuildService.addExp(p, set ? amount - m.exp : amount);
+        int now = m.exp;
+        c.getSource().sendSuccess(() -> Component.literal(p.getGameProfile().getName() + " now has " + now + " EXP."), true);
+        return 1;
+    }
+
+    private static int guildExp(CommandContext<CommandSourceStack> c, boolean set) {
+        GuildData.Guild g = find(c, "guild");
+        if (g == null) return 0;
+        int amount = IntegerArgumentType.getInteger(c, "amount");
+        GuildService.addGuildExp(c.getSource().getServer(), g, set ? amount - g.exp : amount);
+        c.getSource().sendSuccess(() -> Component.literal(g.name + " now has " + g.exp + " guild EXP (level " + GuildService.level(g).level + ")."), true);
         return 1;
     }
 
@@ -148,94 +416,6 @@ public final class GuildCommands {
         GuildService.updateCards(p);
         GuildService.refreshName(p);
         c.getSource().sendSuccess(() -> Component.literal(p.getGameProfile().getName() + " trial rank: " + (m.trialRank.isEmpty() ? "none" : m.trialRank)), true);
-        return 1;
-    }
-
-    private static int receptionist(CommandContext<CommandSourceStack> c, boolean on) throws CommandSyntaxException {
-        Collection<? extends Entity> targets = EntityArgument.getEntities(c, "targets");
-        int n = 0;
-        for (Entity e : targets) {
-            if (e instanceof ServerPlayer) continue;
-            if (on) e.addTag(GuildEvents.RECEPTIONIST_TAG); else e.removeTag(GuildEvents.RECEPTIONIST_TAG);
-            n++;
-        }
-        int count = n;
-        c.getSource().sendSuccess(() -> Component.literal((on ? "Made " : "Removed ") + count + " guild receptionist(s)."), true);
-        return n;
-    }
-
-    // ---------- kingdom guild names ----------
-
-    private static int showName(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        ServerPlayer p = c.getSource().getPlayerOrException();
-        p.sendSystemMessage(Component.literal("Guild name: ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(GuildService.guildName(p)).withStyle(ChatFormatting.GOLD)));
-        return 1;
-    }
-
-    private static Optional<KingdomsBridge.KingdomInfo> requireKing(ServerPlayer p) {
-        Optional<KingdomsBridge.KingdomInfo> k = KingdomsBridge.of(p.getUUID());
-        if (k.isEmpty()) { p.sendSystemMessage(Component.literal("You are not in a kingdom.").withStyle(ChatFormatting.RED)); return Optional.empty(); }
-        if (!k.get().isKing(p.getUUID())) { p.sendSystemMessage(Component.literal("Only the king can name the kingdom's guild.").withStyle(ChatFormatting.RED)); return Optional.empty(); }
-        return k;
-    }
-
-    private static int setName(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        ServerPlayer p = c.getSource().getPlayerOrException();
-        Optional<KingdomsBridge.KingdomInfo> k = requireKing(p);
-        if (k.isEmpty()) return 0;
-        GuildConfig.General g = GuildConfig.general;
-        String name = StringArgumentType.getString(c, "name").replaceAll("\\s+", " ").trim();
-        if (name.length() < g.guildNameMinLength || name.length() > g.guildNameMaxLength) {
-            p.sendSystemMessage(Component.literal("The name must be " + g.guildNameMinLength + "-" + g.guildNameMaxLength + " characters.").withStyle(ChatFormatting.RED));
-            return 0;
-        }
-        if (!name.matches("[A-Za-z0-9 '\\-]+")) {
-            p.sendSystemMessage(Component.literal("Use letters, numbers, spaces, apostrophes and dashes only.").withStyle(ChatFormatting.RED));
-            return 0;
-        }
-        String lower = name.toLowerCase(Locale.ROOT);
-        for (String w : g.blockedNameWords) {
-            if (!w.isBlank() && lower.contains(w.toLowerCase(Locale.ROOT))) {
-                p.sendSystemMessage(Component.literal("That name is not allowed.").withStyle(ChatFormatting.RED));
-                return 0;
-            }
-        }
-        GuildData d = GuildData.get(p.server);
-        long now = System.currentTimeMillis();
-        long last = d.kingdomNameChanged.getOrDefault(k.get().id(), 0L);
-        long wait = g.guildNameCooldownHours * 3_600_000L - (now - last);
-        if (wait > 0 && !p.hasPermissions(2)) {
-            p.sendSystemMessage(Component.literal("You can rename the guild again in " + (int) Math.ceil(wait / 3_600_000.0) + " hour(s).").withStyle(ChatFormatting.RED));
-            return 0;
-        }
-        d.kingdomGuildNames.put(k.get().id(), name);
-        d.kingdomNameChanged.put(k.get().id(), now);
-        d.setDirty();
-        p.sendSystemMessage(Component.literal("Your kingdom's guild is now \"" + name + "\".").withStyle(ChatFormatting.GREEN));
-        KingdomGuild.LOG.info("{} named kingdom {}'s guild \"{}\"", p.getGameProfile().getName(), k.get().name(), name);
-        return 1;
-    }
-
-    private static int resetName(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        ServerPlayer p = c.getSource().getPlayerOrException();
-        Optional<KingdomsBridge.KingdomInfo> k = requireKing(p);
-        if (k.isEmpty()) return 0;
-        GuildData d = GuildData.get(p.server);
-        d.kingdomGuildNames.remove(k.get().id());
-        d.setDirty();
-        p.sendSystemMessage(Component.literal("Your kingdom's guild name was reset to \"" + GuildConfig.general.defaultGuildName + "\".").withStyle(ChatFormatting.GREEN));
-        return 1;
-    }
-
-    private static int adminResetKingdomName(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        ServerPlayer p = EntityArgument.getPlayer(c, "player");
-        Optional<KingdomsBridge.KingdomInfo> k = KingdomsBridge.of(p.getUUID());
-        if (k.isEmpty()) { c.getSource().sendFailure(Component.literal(p.getGameProfile().getName() + " is not in a kingdom.")); return 0; }
-        GuildData d = GuildData.get(p.server);
-        d.kingdomGuildNames.remove(k.get().id());
-        d.setDirty();
-        c.getSource().sendSuccess(() -> Component.literal("Reset the guild name of kingdom " + k.get().name() + "."), true);
         return 1;
     }
 

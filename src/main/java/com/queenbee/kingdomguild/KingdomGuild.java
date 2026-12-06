@@ -24,6 +24,7 @@ public class KingdomGuild {
         GuildConfig.load();
         NeoForge.EVENT_BUS.addListener((ServerStartingEvent e) -> GuildConfig.load());
         NeoForge.EVENT_BUS.addListener(GuildCommands::register);
+        NeoForge.EVENT_BUS.addListener(GuildPermissions::register);
         NeoForge.EVENT_BUS.register(GuildEvents.class);
     }
 

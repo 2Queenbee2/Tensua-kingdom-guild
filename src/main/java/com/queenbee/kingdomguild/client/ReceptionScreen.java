@@ -8,50 +8,62 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Menu shown when talking to a guild receptionist. */
+/** Menu shown when talking to a guild's receptionist. */
 public class ReceptionScreen extends Screen {
-    private static final int W = 220, H = 140;
-    private final OpenReceptionPayload data;
+    private static final int W = 230;
+    private final OpenReceptionPayload d;
 
-    public ReceptionScreen(OpenReceptionPayload data) {
+    public ReceptionScreen(OpenReceptionPayload d) {
         super(Component.literal("Guild Reception"));
-        this.data = data;
+        this.d = d;
     }
 
     @Override
     protected void init() {
-        int x = width / 2 - 90, y = height / 2 - 10;
-        if (!data.registered()) {
-            addRenderableWidget(Button.builder(Component.literal("Register (" + data.regFee() + ")"), b -> send(ReceptionActionPayload.REGISTER))
-                    .bounds(x, y, 180, 20).build());
-        } else {
-            addRenderableWidget(Button.builder(Component.literal("View my Guild Card"), b -> send(ReceptionActionPayload.VIEW_CARD))
-                    .bounds(x, y, 180, 20).build());
-            Button replace = Button.builder(Component.literal("Replace lost card (" + data.cardFee() + ")"), b -> send(ReceptionActionPayload.REPLACE_CARD))
-                    .bounds(x, y + 24, 180, 20).build();
-            replace.active = !data.hasCard();
-            addRenderableWidget(replace);
+        int x = width / 2 - 90, y = height / 2 - 14;
+        if (!d.isMember()) {
+            String label = d.licensed() ? "Join " + d.guild() : "Join and get a license (" + d.regFee() + ")";
+            Button join = Button.builder(Component.literal(label), b -> send(ReceptionActionPayload.JOIN)).bounds(x, y, 180, 20).build();
+            join.active = d.members() < d.maxMembers();
+            addRenderableWidget(join);
+            y += 24;
+        } else if (!d.isMain()) {
+            addRenderableWidget(Button.builder(Component.literal("Make this my main guild"), b -> send(ReceptionActionPayload.SET_MAIN)).bounds(x, y, 180, 20).build());
+            y += 24;
         }
-        addRenderableWidget(Button.builder(Component.literal("Leave"), b -> onClose()).bounds(x + 50, y + 52, 80, 20).build());
+        if (d.licensed()) {
+            addRenderableWidget(Button.builder(Component.literal("View my Guild Card"), b -> send(ReceptionActionPayload.VIEW_CARD)).bounds(x, y, 180, 20).build());
+            y += 24;
+            if (!d.hasCard()) {
+                addRenderableWidget(Button.builder(Component.literal("Replace lost card (" + d.cardFee() + ")"), b -> send(ReceptionActionPayload.REPLACE_CARD)).bounds(x, y, 180, 20).build());
+                y += 24;
+            }
+        }
+        if (d.isMember() && !d.isMaster()) {
+            addRenderableWidget(Button.builder(Component.literal("Leave " + d.guild()), b -> send(ReceptionActionPayload.LEAVE)).bounds(x, y, 180, 20).build());
+            y += 24;
+        }
+        addRenderableWidget(Button.builder(Component.literal("Close"), b -> onClose()).bounds(x + 50, y + 4, 80, 20).build());
     }
 
     private void send(int action) {
-        PacketDistributor.sendToServer(new ReceptionActionPayload(action));
+        PacketDistributor.sendToServer(new ReceptionActionPayload(d.guildId(), action));
         onClose();
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        int x = width / 2 - W / 2, y = height / 2 - H / 2 - 10;
         super.render(g, mouseX, mouseY, partialTick);
-        g.fill(x - 2, y - 2, x + W + 2, y + 52, 0xFFE8C46A);
-        g.fill(x, y, x + W, y + 50, 0xFF1B1626);
-        g.drawCenteredString(font, data.npcName(), width / 2, y + 8, 0xFFE8C46A);
-        String line = data.registered()
-                ? "Welcome back to the " + data.guild() + "."
-                : "Welcome to the " + data.guild() + ". Want to register?";
-        g.drawCenteredString(font, line, width / 2, y + 24, 0xFFFFFFFF);
-        if (!data.registered()) g.drawCenteredString(font, "You'll get a soulbound Guild Card.", width / 2, y + 36, 0xFF8F86A6);
+        int x = width / 2 - W / 2, y = height / 2 - 76;
+        g.fill(x - 2, y - 2, x + W + 2, y + 58, 0xFFD6AF60);
+        g.fill(x, y, x + W, y + 56, 0xFF1C2742);
+        g.drawCenteredString(font, d.guild(), width / 2, y + 7, 0xFFF2E3BE);
+        g.drawCenteredString(font, "Guild level " + d.level() + "  -  " + d.members() + " / " + d.maxMembers() + " members", width / 2, y + 20, 0xFFB9C3DA);
+        String line;
+        if (d.isMember()) line = d.npcName() + ": Welcome back.";
+        else if (d.members() >= d.maxMembers()) line = d.npcName() + ": Sorry, we're full right now.";
+        else line = d.npcName() + ": Looking to join us?";
+        g.drawCenteredString(font, line, width / 2, y + 38, 0xFFFFFFFF);
     }
 
     @Override

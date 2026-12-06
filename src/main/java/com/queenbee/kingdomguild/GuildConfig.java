@@ -29,10 +29,13 @@ public final class GuildConfig {
 
     public static class General {
         public String _readme = "Guild settings. Run /guildadmin reload after editing.";
-        public String defaultGuildName = "Free Guild";
-        public boolean requireKingdomToRegister = false;
         public Fee registrationFee = new Fee("tensura:silver_coin", 0);
         public Fee replacementCardFee = new Fee("tensura:silver_coin", 5);
+        public Fee guildCreateFee = new Fee("tensura:gold_coin", 0);
+        public boolean requireKingdomToJoin = false;
+        public int maxGuildsPerPlayer = 3;
+        public int maxGuildsLedPerPlayer = 1;
+        public List<String> sponsorKingdomRanks = new ArrayList<>(List.of("KING", "LORD"));
         public boolean showGuildTag = true;
         public String guildTagColor = "gold";
         public boolean showRankInTag = true;
@@ -40,6 +43,30 @@ public final class GuildConfig {
         public int guildNameMaxLength = GUILD_NAME_HARD_MAX; // capped at 15 so the name fits the card banner
         public int guildNameCooldownHours = 24;
         public List<String> blockedNameWords = new ArrayList<>();
+    }
+
+    public static class LevelDef {
+        public int level;
+        public int exp;
+        public int maxMembers;
+        public int maxBounties;
+        public LevelDef() {}
+        public LevelDef(int level, int exp, int maxMembers, int maxBounties) { this.level = level; this.exp = exp; this.maxMembers = maxMembers; this.maxBounties = maxBounties; }
+    }
+
+    public static class Levels {
+        public String _readme = "Guild levels, lowest first. A guild reaches a level when its guild EXP is at least 'exp'. maxMembers caps who can join; maxBounties caps open bounties (bounty board).";
+        public List<LevelDef> levels = defaults();
+
+        static List<LevelDef> defaults() {
+            List<LevelDef> l = new ArrayList<>();
+            l.add(new LevelDef(1, 0, 10, 3));
+            l.add(new LevelDef(2, 500, 15, 5));
+            l.add(new LevelDef(3, 1500, 20, 8));
+            l.add(new LevelDef(4, 4000, 30, 12));
+            l.add(new LevelDef(5, 10000, 50, 20));
+            return l;
+        }
     }
 
     public static class RankDef {
@@ -72,12 +99,15 @@ public final class GuildConfig {
 
     public static General general = new General();
     public static Ranks ranks = new Ranks();
+    public static Levels levels = new Levels();
 
     public static Path dir() { return FMLPaths.CONFIGDIR.get().resolve(KingdomGuild.MODID); }
 
     public static void load() {
         general = read("general.json", General.class, new General());
         ranks = read("ranks.json", Ranks.class, new Ranks());
+        levels = read("guild_levels.json", Levels.class, new Levels());
+        if (levels.levels == null || levels.levels.isEmpty()) levels.levels = Levels.defaults();
         if (general.guildNameMaxLength > GUILD_NAME_HARD_MAX || general.guildNameMaxLength < 1) general.guildNameMaxLength = GUILD_NAME_HARD_MAX;
         if (ranks.ranks == null || ranks.ranks.isEmpty()) ranks.ranks = Ranks.defaults();
     }
