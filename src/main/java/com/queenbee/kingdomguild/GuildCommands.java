@@ -100,11 +100,13 @@ public final class GuildCommands {
                 .then(Commands.literal("setup").then(Commands.argument("trial", StringArgumentType.word())
                         .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("SS", "SSS"), b))
                         .then(Commands.literal("player").executes(c -> {
-                            c.getSource().sendSuccess(() -> Component.literal(TrialService.setPoint(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "trial"), false)), true);
+                            String msg = TrialService.setPoint(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "trial"), false);
+                            c.getSource().sendSuccess(() -> Component.literal(msg), true);
                             return 1;
                         }))
                         .then(Commands.literal("boss").executes(c -> {
-                            c.getSource().sendSuccess(() -> Component.literal(TrialService.setPoint(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "trial"), true)), true);
+                            String msg = TrialService.setPoint(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "trial"), true);
+                            c.getSource().sendSuccess(() -> Component.literal(msg), true);
                             return 1;
                         }))
                         .then(Commands.literal("clone").then(Commands.argument("tab", IntegerArgumentType.integer(0))
