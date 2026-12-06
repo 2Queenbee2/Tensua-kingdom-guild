@@ -42,6 +42,15 @@ public final class GuildService {
 
     public static GuildConfig.RankDef rank(GuildData.Member m) { return ranks().get(rankIndex(m)); }
 
+    /** Name of the next EXP rank, or "" at the top. */
+    public static String nextRankId(GuildData.Member m) {
+        List<GuildConfig.RankDef> r = ranks();
+        int idx = rankIndex(m);
+        if (r.get(idx).trial) return "";
+        for (int i = idx + 1; i < r.size(); i++) if (!r.get(i).trial) return r.get(i).id;
+        return "";
+    }
+
     /** EXP needed for the next EXP rank, or -1 if the member is at the top EXP rank (or above). */
     public static int nextExp(GuildData.Member m) {
         List<GuildConfig.RankDef> r = ranks();
@@ -173,7 +182,7 @@ public final class GuildService {
         String kingdom = KingdomsBridge.of(p.getUUID()).map(KingdomsBridge.KingdomInfo::name).orElse("No kingdom");
         Integer color = color(r.color, ChatFormatting.WHITE).getColor();
         PacketDistributor.sendToPlayer(p, new OpenCardPayload(p.getGameProfile().getName(), kingdom, guildName(p),
-                r.id, color == null ? 0xFFFFFF : color, m.exp, nextExp(m)));
+                r.id, color == null ? 0xFFFFFF : color, m.exp, nextExp(m), nextRankId(m)));
     }
 
     // ---------- registration ----------
