@@ -37,6 +37,7 @@ public final class BountyEvents {
         e.setCanceled(true);
         e.setCancellationResult(InteractionResult.SUCCESS);
         if (e.getHand() != InteractionHand.MAIN_HAND) return;
+        BoardVisuals.markDirty(board.id); // also repairs papers for boards made before they were shown
 
         ItemStack held = p.getMainHandItem();
         if (BountyPaperItem.isPaper(held)) {
@@ -56,6 +57,8 @@ public final class BountyEvents {
         if (data.onBoard(board.id).size() >= board.capacity()) { p.sendSystemMessage(Component.literal("This board is full.").withStyle(ChatFormatting.RED)); return; }
         b.state = BountyData.State.OPEN;
         b.board = board.id;
+        b.slot = -1;
+        BoardVisuals.markDirty(board.id);
         b.holder = null;
         b.holderName = "";
         data.setDirty();
@@ -93,10 +96,36 @@ public final class BountyEvents {
         if (src instanceof ServerPlayer p) BountyService.onKill(p, e.getEntity().getType());
     }
 
+    /** Clicking a pinned paper works like clicking the board; the frames can't be broken or turned. */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onFrameInteract(PlayerInteractEvent.EntityInteract e) {
+        if (!(e.getTarget() instanceof net.minecraft.world.entity.decoration.ItemFrame frame)) return;
+        UUID boardId = BoardVisuals.boardOf(frame);
+        if (boardId == null) return;
+        e.setCanceled(true);
+        e.setCancellationResult(InteractionResult.SUCCESS);
+        if (e.getHand() != InteractionHand.MAIN_HAND || !(e.getEntity() instanceof ServerPlayer p)) return;
+        BountyData.Board board = BountyData.get(p.server).boards.get(boardId);
+        if (board == null) { frame.discard(); return; }
+        ItemStack held = p.getMainHandItem();
+        if (BountyPaperItem.isPaper(held)) {
+            String st = BountyPaperItem.state(held);
+            if (BountyPaperItem.SIGNED.equals(st)) { BountyService.pin(p, board, held); return; }
+            if (BountyPaperItem.TAKEN.equals(st)) { returnToBoard(p, board, held); return; }
+        }
+        BountyService.openBoard(p, board);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onFrameAttack(net.neoforged.neoforge.event.entity.player.AttackEntityEvent e) {
+        if (e.getTarget() instanceof net.minecraft.world.entity.decoration.ItemFrame frame && BoardVisuals.boardOf(frame) != null) e.setCanceled(true);
+    }
+
     private static int tick;
 
     @SubscribeEvent
     public static void onTick(ServerTickEvent.Post e) {
+        if (tick % 20 == 0) BoardVisuals.tick(e.getServer());
         if (++tick % 40 != 0) return;
         for (ServerPlayer p : e.getServer().getPlayerList().getPlayers()) {
             if (!BountyData.get(e.getServer()).heldBy(p.getUUID()).isEmpty()) BountyService.updateGather(p);

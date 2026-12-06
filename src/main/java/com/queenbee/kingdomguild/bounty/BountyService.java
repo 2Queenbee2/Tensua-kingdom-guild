@@ -244,8 +244,10 @@ public final class BountyService {
         b.width = width;
         b.height = height;
         for (BlockPos pos : found) b.blocks.add(pos.asLong());
+        b.face = face.getName();
         data.boards.put(b.id, b);
         data.setDirty();
+        BoardVisuals.markDirty(b.id);
         p.sendSystemMessage(green("Bounty board created for " + g.name + ": " + width + "x" + height + ", holds " + b.capacity() + " bounties (" + (used + sections) + "/" + allowed + " sections used)."));
     }
 
@@ -253,6 +255,7 @@ public final class BountyService {
         BountyData data = BountyData.get(p.server);
         // pinned bounties go back to their posters
         for (BountyData.Bounty bo : data.onBoard(b.id)) refundToPoster(p.server, bo, "the board it was pinned to was removed");
+        BoardVisuals.clear(p.serverLevel(), b);
         data.boards.remove(b.id);
         data.setDirty();
         p.sendSystemMessage(Component.literal("Bounty board removed. Pinned bounties were returned to their posters.").withStyle(ChatFormatting.YELLOW));
@@ -292,6 +295,7 @@ public final class BountyService {
         b.created = System.currentTimeMillis();
         data.bounties.put(b.id, b);
         data.setDirty();
+        BoardVisuals.markDirty(board.id);
         paper.shrink(1);
         p.sendSystemMessage(green("Bounty pinned to " + g.name + "'s board: " + b.title() + "."));
         KingdomGuild.LOG.info("{} posted bounty \"{}\" ({}) to {}", b.posterName, b.title(), b.rank, g.name);
@@ -337,7 +341,9 @@ public final class BountyService {
         }
         b.party = party == null ? null : party.id;
         b.state = BountyData.State.TAKEN;
+        BoardVisuals.markDirty(b.board);
         b.board = null;
+        b.slot = -1;
         b.holder = p.getUUID();
         b.holderName = p.getGameProfile().getName();
         data.setDirty();
@@ -351,6 +357,7 @@ public final class BountyService {
         BountyData.Bounty b = data.bounties.get(bountyId);
         if (b == null || b.state != BountyData.State.OPEN || !boardId.equals(b.board)) return;
         if (!p.getUUID().equals(b.poster)) { p.sendSystemMessage(red("Only the poster can withdraw this bounty.")); return; }
+        BoardVisuals.markDirty(b.board);
         data.bounties.remove(b.id);
         data.setDirty();
         giveStacks(p, b.rewards);
@@ -461,10 +468,12 @@ public final class BountyService {
             if (data.onBoard(board.id).size() < board.capacity()) {
                 b.state = BountyData.State.OPEN;
                 b.board = board.id;
+                b.slot = -1;
                 b.holder = null;
                 b.holderName = "";
                 b.progress = 0;
                 data.setDirty();
+                BoardVisuals.markDirty(board.id);
                 p.sendSystemMessage(Component.literal("You gave up the bounty. It's back on " + g.name + "'s board.").withStyle(ChatFormatting.YELLOW));
                 return;
             }

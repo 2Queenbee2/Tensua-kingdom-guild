@@ -19,5 +19,9 @@ public final class ModItems {
     public static final DeferredItem<BountyPaperItem> BOUNTY_PAPER = ITEMS.register("bounty_paper",
             () -> new BountyPaperItem(new Item.Properties().stacksTo(16)));
 
+    /** Only used as the note shown in a bounty board's item frames. */
+    public static final DeferredItem<Item> PINNED_BOUNTY = ITEMS.register("pinned_bounty",
+            () -> new Item(new Item.Properties().stacksTo(1)));
+
     private ModItems() {}
 }

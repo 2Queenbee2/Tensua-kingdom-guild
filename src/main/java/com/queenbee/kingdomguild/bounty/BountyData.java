@@ -33,6 +33,7 @@ public class BountyData extends SavedData {
         public UUID guild;
         public ResourceLocation dimension;
         public int width, height;
+        public String face = "";          // side of the wall the papers hang on (empty = work it out)
         public final Set<Long> blocks = new HashSet<>();
 
         public int sections(int sectionWidth) { return Math.max(1, width / Math.max(1, sectionWidth)); }
@@ -45,6 +46,7 @@ public class BountyData extends SavedData {
             t.putString("dim", dimension.toString());
             t.putInt("w", width);
             t.putInt("h", height);
+            t.putString("face", face == null ? "" : face);
             ListTag l = new ListTag();
             for (long b : blocks) l.add(LongTag.valueOf(b));
             t.put("blocks", l);
@@ -58,6 +60,7 @@ public class BountyData extends SavedData {
             b.dimension = ResourceLocation.parse(t.getString("dim"));
             b.width = t.getInt("w");
             b.height = t.getInt("h");
+            b.face = t.getString("face");
             ListTag l = t.getList("blocks", Tag.TAG_LONG);
             for (int i = 0; i < l.size(); i++) b.blocks.add(((LongTag) l.get(i)).getAsLong());
             return b;
@@ -83,6 +86,7 @@ public class BountyData extends SavedData {
         public String holderName = "";
         public UUID party;            // party the bounty was accepted for (shared kills and rewards)
         public int progress;
+        public int slot = -1;           // which wall block of the board its paper hangs on
         public long created;
 
         public String title() {
@@ -109,6 +113,7 @@ public class BountyData extends SavedData {
             if (party != null) t.putUUID("party", party);
             t.putString("holderName", holderName);
             t.putInt("progress", progress);
+            t.putInt("slot", slot);
             t.putLong("created", created);
             return t;
         }
@@ -133,6 +138,7 @@ public class BountyData extends SavedData {
             if (t.hasUUID("party")) b.party = t.getUUID("party");
             b.holderName = t.getString("holderName");
             b.progress = t.getInt("progress");
+            b.slot = t.contains("slot") ? t.getInt("slot") : -1;
             b.created = t.getLong("created");
             return b;
         }
