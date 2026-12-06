@@ -7,7 +7,7 @@ A guild system for NeoForge 1.21.1 built around **Tensura Kingdoms & Factions**.
 - **Sponsorship:** a kingdom's **King or Lord** can `/sponsor <player>` a member of their own kingdom. That member can then found one guild with `/guild create`. Ranks that can sponsor are set in `sponsorKingdomRanks`.
 - **Front desk:** staff look at a CustomNPC and run `/guild add <guild name>`. Every NPC linked to the same guild shares its name and data. `/guild unlink` removes the link; the Guild Seal shows which guild an NPC belongs to (sneak-click to unlink).
 - **Joining:** players right-click a guild's receptionist. Their first join gives them a **Guild Card** (their license). Players can be in several guilds (`maxGuildsPerPlayer`); their **main guild** shows in their name tag and on the card.
-- **Player rank** F → S from EXP follows the player across guilds. **SS / SSS** are trial ranks (`/guildadmin trial`) and need OWASkillLock **God Mode** (`trialRanksRequireGodMode`; detected from the `owaskilllock.unlocked_godmode` permission or the `owa_godmode` tag).
+- **Player rank** F → S from EXP follows the player across guilds. **SS / SSS** only exist when **OWASkillLock** is installed (without it, S is the top rank). They're trial ranks (`/guildadmin trial`) and need SkillLock **God Mode** (`trialRanksRequireGodMode`; detected from the `owaskilllock.unlocked_godmode` permission or the `owa_godmode` tag).
 - **Guild level** comes from the guild's own EXP (`guild_levels.json`). Higher levels allow more members and more open bounties.
 - **Guild Card**: soulbound, can't be dropped, comes back after death, texture changes with rank. Right-click to open it.
 

@@ -25,7 +25,18 @@ public final class GuildService {
 
     // ---------- player ranks (follow the player) ----------
 
-    public static List<GuildConfig.RankDef> ranks() { return GuildConfig.ranks.ranks; }
+    /** True when OWASkillLock is installed: only then do the trial ranks (SS, SSS) exist. */
+    public static boolean skillLockPresent() {
+        return net.neoforged.fml.ModList.get() != null && net.neoforged.fml.ModList.get().isLoaded("owaskilllock");
+    }
+
+    /** Ranks in play: everything from ranks.json, minus the trial ranks when SkillLock isn't installed (then S is the top). */
+    public static List<GuildConfig.RankDef> ranks() {
+        if (skillLockPresent()) return GuildConfig.ranks.ranks;
+        List<GuildConfig.RankDef> l = new java.util.ArrayList<>();
+        for (GuildConfig.RankDef r : GuildConfig.ranks.ranks) if (!r.trial) l.add(r);
+        return l.isEmpty() ? GuildConfig.ranks.ranks : l;
+    }
 
     public static int rankIndex(GuildData.Member m) {
         List<GuildConfig.RankDef> r = ranks();

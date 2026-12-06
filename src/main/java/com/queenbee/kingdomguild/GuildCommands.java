@@ -407,6 +407,7 @@ public final class GuildCommands {
             m.trialRank = "";
         } else {
             Optional<GuildConfig.RankDef> def = GuildService.ranks().stream().filter(r -> r.trial && r.id.equalsIgnoreCase(rank)).findFirst();
+            if (!GuildService.skillLockPresent()) { c.getSource().sendFailure(Component.literal("Trial ranks (SS, SSS) need OWASkillLock installed. Without it, S is the top rank.")); return 0; }
             if (def.isEmpty()) { c.getSource().sendFailure(Component.literal("Unknown trial rank: " + rank)); return 0; }
             if (GuildConfig.general.trialRanksRequireGodMode && !GuildService.isGod(p)) {
                 c.getSource().sendFailure(Component.literal(p.getGameProfile().getName() + " needs God Mode before taking the " + def.get().id + " trial."));

@@ -4,7 +4,7 @@ license = "All Rights Reserved"
 
 [[mods]]
 modId = "kingdom_guild"
-version = "1.2.4"
+version = "1.2.5"
 displayName = "Tensura Kingdom Guild"
 authors = "QueenBee"
 description = '''
@@ -30,4 +30,11 @@ modId = "tensura_kingdoms"
 type = "optional"
 versionRange = "*"
 ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.kingdom_guild]]
+modId = "owaskilllock"
+type = "optional"
+versionRange = "*"
+ordering = "NONE"
 side = "BOTH"
