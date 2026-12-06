@@ -142,6 +142,8 @@ public final class GuildConfig {
                 + "(skin, gear, stats, energy, current race) that fights the way the guild recorded them fighting since rank F, using 3 of their current combat skills. "
                 + "Set the arena with /guildadmin trial setup <SS|SSS> player|boss. shadowPower scales its health and damage. shadowSkillBlocklist: skill ids (or 'mod:*') the Shadow must never pick.";
         public java.util.List<String> shadowSkillBlocklist = new java.util.ArrayList<>();
+        public String _healingReadme = "Healing skills the Shadow keeps at base level (unmastered) even if the challenger mastered them. Wildcards: '*regeneration*', 'tensura:*'.";
+        public java.util.List<String> shadowBaseHealingSkills = new java.util.ArrayList<>(java.util.List.of("*regeneration*", "*heal*", "*recovery*"));
         public java.util.Map<String, Trial> trials = new java.util.LinkedHashMap<>();
         Trials() {
             trials.put("SS", new Trial(10000, 2000, "So, you wish to stand among the SS rank. Few gods have tried, fewer still have returned. "

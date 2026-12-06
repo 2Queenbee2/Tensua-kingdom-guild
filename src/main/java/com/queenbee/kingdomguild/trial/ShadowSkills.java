@@ -49,9 +49,15 @@ public final class ShadowSkills {
     private static boolean blocked(String id) {
         String low = id.toLowerCase(Locale.ROOT);
         if (low.contains("resist") || low.contains("nullification")) return true;   // passives, never "used"
-        for (String pattern : GuildConfig.trials.shadowSkillBlocklist) {
-            String p = pattern.toLowerCase(Locale.ROOT);
-            if (p.endsWith("*") ? low.startsWith(p.substring(0, p.length() - 1)) : low.equals(p)) return true;
+        return matches(id, GuildConfig.trials.shadowSkillBlocklist);
+    }
+
+    /** Simple wildcard match: "tensura:healer", "tensura:*", "*regeneration*". */
+    static boolean matches(String id, List<String> patterns) {
+        String low = id.toLowerCase(Locale.ROOT);
+        for (String pattern : patterns) {
+            String regex = java.util.regex.Pattern.quote(pattern.toLowerCase(Locale.ROOT)).replace("*", "\\E.*\\Q");
+            if (low.matches(regex)) return true;
         }
         return false;
     }
@@ -107,6 +113,11 @@ public final class ShadowSkills {
             for (Object inst : picked) {
                 Object copy = inst.getClass().getMethod("copy").invoke(inst);
                 try { copy.getClass().getMethod("setCoolDowns", int.class).invoke(copy, 0); } catch (Throwable ignored) {}
+                // healing skills stay at base (unmastered) on the Shadow, so the challenger always has an edge
+                if (matches(id(inst), GuildConfig.trials.shadowBaseHealingSkills)) {
+                    try { copy.getClass().getMethod("setMastery", double.class).invoke(copy, 0.0); }
+                    catch (Throwable t) { KingdomGuild.LOG.warn("Couldn't reset mastery of {} on the Shadow: {}", id(inst), t.toString()); }
+                }
                 try { learn.invoke(st, copy); ids.add(id(inst)); }
                 catch (Throwable t) { KingdomGuild.LOG.warn("Shadow couldn't learn {}: {}", id(inst), t.toString()); }
             }
