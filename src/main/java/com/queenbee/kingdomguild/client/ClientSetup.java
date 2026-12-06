@@ -31,5 +31,10 @@ public final class ClientSetup {
         e.register(com.queenbee.kingdomguild.ModMenus.WRITE_BOUNTY.get(), WriteBountyScreen::new);
     }
 
+    @SubscribeEvent
+    public static void onRenderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers e) {
+        e.registerEntityRenderer(com.queenbee.kingdomguild.trial.TrialEntities.SHADOW.get(), ShadowRenderer::new);
+    }
+
     private ClientSetup() {}
 }

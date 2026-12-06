@@ -1,0 +1,192 @@
+package com.queenbee.kingdomguild.trial;
+
+import com.queenbee.kingdomguild.GuildConfig;
+import com.queenbee.kingdomguild.KingdomGuild;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.LivingEntity;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Random;
+
+/** Reflection bridge to ManasCore skills / races and Tensura's energy storage, so none of them are hard dependencies. */
+public final class ShadowSkills {
+    private static Boolean present;
+
+    public static boolean present() {
+        if (present == null) {
+            try { Class.forName("io.github.manasmods.manascore.skill.api.SkillAPI"); present = true; }
+            catch (Throwable t) { present = false; }
+        }
+        return present;
+    }
+
+    static Object storage(LivingEntity e) throws Exception {
+        return Class.forName("io.github.manasmods.manascore.skill.api.SkillAPI").getMethod("getSkillsFrom", LivingEntity.class).invoke(null, e);
+    }
+
+    static String id(Object instance) {
+        try { return String.valueOf(instance.getClass().getMethod("getSkillId").invoke(instance)); } catch (Throwable t) { return "?"; }
+    }
+
+    /** The race the entity is right now, e.g. "tensura:ogre", or null. */
+    public static String currentRace(LivingEntity e) {
+        try {
+            Object races = Class.forName("io.github.manasmods.manascore.race.api.RaceAPI").getMethod("getRaceFrom", LivingEntity.class).invoke(null, e);
+            Optional<?> inst = (Optional<?>) races.getClass().getMethod("getRace").invoke(races);
+            if (inst.isEmpty()) return null;
+            Object r = inst.get();
+            return String.valueOf(r.getClass().getMethod("getRaceId").invoke(r));
+        } catch (Throwable t) { return null; }
+    }
+
+    private static boolean blocked(String id) {
+        String low = id.toLowerCase(Locale.ROOT);
+        if (low.contains("resist") || low.contains("nullification")) return true;   // passives, never "used"
+        for (String pattern : GuildConfig.trials.shadowSkillBlocklist) {
+            String p = pattern.toLowerCase(Locale.ROOT);
+            if (p.endsWith("*") ? low.startsWith(p.substring(0, p.length() - 1)) : low.equals(p)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Picks the Shadow's 3 skills from what the player has RIGHT NOW. A skill counts only if the player still has it,
+     * can use it as they are now (so skills from a race they prestiged out of are out), and, for the "combat" picks,
+     * was used in fights during their current race line. Short of 3, the rest are filled at random from their other
+     * usable skills (never passives/resistances).
+     */
+    public static List<Object> pick(LivingEntity player, CombatRecorder.CombatProfile profile, int count, Random rng) {
+        List<Object> out = new ArrayList<>();
+        if (!present()) return out;
+        try {
+            Collection<?> learned = (Collection<?>) storage(player).getClass().getMethod("getLearnedSkills").invoke(storage(player));
+            List<Object> combat = new ArrayList<>(), usedThisLine = new ArrayList<>(), other = new ArrayList<>();
+            for (Object inst : learned) {
+                String id = id(inst);
+                if (blocked(id)) continue;
+                try { if ((boolean) inst.getClass().getMethod("isTemporarySkill").invoke(inst)) continue; } catch (Throwable ignored) {}
+                int modes = 1;
+                try { modes = (int) inst.getClass().getMethod("getModes").invoke(inst); } catch (Throwable ignored) {}
+                if (modes <= 0) continue;
+                boolean usable = false;
+                try { usable = (boolean) inst.getClass().getMethod("canActivateSkill", LivingEntity.class, int.class).invoke(inst, player, profile.modeFor(id)); }
+                catch (Throwable ignored) {}
+                if (!usable) continue;
+                CombatRecorder.CombatProfile.SkillUse use = profile.skills.get(id);
+                boolean thisLine = use != null && profile.inRaceLine(use);
+                if (thisLine && use.combatUses > 0) combat.add(inst);
+                else if (thisLine && use.uses > 0) usedThisLine.add(inst);
+                else other.add(inst);
+            }
+            Collections.shuffle(combat, rng);
+            Collections.shuffle(usedThisLine, rng);
+            Collections.shuffle(other, rng);
+            for (List<Object> pool : List.of(combat, usedThisLine, other))
+                for (Object o : pool) if (out.size() < count) out.add(o);
+        } catch (Throwable t) {
+            KingdomGuild.LOG.warn("Couldn't read skills for the Shadow: {}", t.toString());
+        }
+        return out;
+    }
+
+    /** Gives the Shadow its own copy of each picked skill. Returns the ids it really learned. */
+    public static List<String> teach(LivingEntity shadow, List<Object> picked) {
+        List<String> ids = new ArrayList<>();
+        if (picked.isEmpty()) return ids;
+        try {
+            Object st = storage(shadow);
+            Class<?> instClass = Class.forName("io.github.manasmods.manascore.skill.api.ManasSkillInstance");
+            Method learn = st.getClass().getMethod("learnSkill", instClass);
+            for (Object inst : picked) {
+                Object copy = inst.getClass().getMethod("copy").invoke(inst);
+                try { copy.getClass().getMethod("setCoolDowns", int.class).invoke(copy, 0); } catch (Throwable ignored) {}
+                try { learn.invoke(st, copy); ids.add(id(inst)); }
+                catch (Throwable t) { KingdomGuild.LOG.warn("Shadow couldn't learn {}: {}", id(inst), t.toString()); }
+            }
+        } catch (Throwable t) {
+            KingdomGuild.LOG.warn("Couldn't give the Shadow its skills: {}", t.toString());
+        }
+        return ids;
+    }
+
+    private static Object instanceOn(LivingEntity e, String id) throws Exception {
+        Object st = storage(e);
+        Object rl = net.minecraft.resources.ResourceLocation.parse(id);
+        Optional<?> o = (Optional<?>) st.getClass().getMethod("getSkill", net.minecraft.resources.ResourceLocation.class).invoke(st, rl);
+        return o.orElse(null);
+    }
+
+    public static boolean ready(LivingEntity e, String id, int mode) {
+        try {
+            Object inst = instanceOn(e, id);
+            if (inst == null) return false;
+            if ((boolean) inst.getClass().getMethod("onCoolDown", int.class).invoke(inst, mode)) return false;
+            return (boolean) inst.getClass().getMethod("canActivateSkill", LivingEntity.class, int.class).invoke(inst, e, mode);
+        } catch (Throwable t) { return false; }
+    }
+
+    /** Presses the skill the same way a player's key press does on the server (ManasCore's startHoldSkill). */
+    public static boolean press(LivingEntity e, String id, int mode) {
+        try {
+            Object st = storage(e);
+            return (boolean) st.getClass().getMethod("startHoldSkill", net.minecraft.resources.ResourceLocation.class, int.class, int.class)
+                    .invoke(st, net.minecraft.resources.ResourceLocation.parse(id), 0, mode);
+        } catch (Throwable t) {
+            KingdomGuild.LOG.debug("Shadow failed to use {}: {}", id, t.toString());
+            return false;
+        }
+    }
+
+    /** Lets go of a held skill (ManasCore's release handling). */
+    public static void release(LivingEntity e, String id, int mode) {
+        try {
+            Object inst = instanceOn(e, id);
+            if (inst == null) return;
+            Object st = storage(e);
+            Class<?> instClass = Class.forName("io.github.manasmods.manascore.skill.api.ManasSkillInstance");
+            st.getClass().getMethod("handleSkillRelease", instClass, int.class, int.class, boolean.class).invoke(st, inst, 0, mode, false);
+        } catch (Throwable ignored) {}
+    }
+
+    public static int maxHeld(LivingEntity e, String id) {
+        try {
+            Object inst = instanceOn(e, id);
+            return inst == null ? 0 : (int) inst.getClass().getMethod("getMaxHeldTime", LivingEntity.class).invoke(inst, e);
+        } catch (Throwable t) { return 0; }
+    }
+
+    /**
+     * Copies a ManasCore storage (Tensura's EP/magicule pool, the current race) from the player to the Shadow by NBT,
+     * so its skills have energy to spend and it has the race the player is right now.
+     */
+    public static void copyStorage(String storageClass, LivingEntity from, LivingEntity to) {
+        try {
+            Class<?> sc = Class.forName(storageClass);
+            Object key;
+            try { key = sc.getMethod("getKey").invoke(null); }
+            catch (NoSuchMethodException e) { Field f = sc.getDeclaredField("key"); f.setAccessible(true); key = f.get(null); }
+            Class<?> mgr = Class.forName("io.github.manasmods.manascore.storage.impl.StorageManager");
+            Class<?> holder = Class.forName("io.github.manasmods.manascore.storage.api.StorageHolder");
+            Class<?> keyClass = Class.forName("io.github.manasmods.manascore.storage.api.StorageKey");
+            Method get = mgr.getMethod("getStorage", holder, keyClass);
+            Object a = get.invoke(null, from, key), b = get.invoke(null, to, key);
+            if (a == null || b == null) return;
+            CompoundTag tag = new CompoundTag();
+            a.getClass().getMethod("save", CompoundTag.class).invoke(a, tag);
+            b.getClass().getMethod("load", CompoundTag.class).invoke(b, tag);
+            try { b.getClass().getMethod("markDirty").invoke(b); } catch (Throwable ignored) {}
+        } catch (ClassNotFoundException ignored) {
+        } catch (Throwable t) {
+            KingdomGuild.LOG.warn("Couldn't copy {} to the Shadow: {}", storageClass, t.toString());
+        }
+    }
+
+    private ShadowSkills() {}
+}

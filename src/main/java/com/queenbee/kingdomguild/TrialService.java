@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * SS / SSS trials: a God Mode player at rank S fights a CustomNPCs clone, solo, in an arena.
+ * SS / SSS trials: a God Mode player at rank S fights their own Shadow, solo, in an arena.
  * Win = rank granted. Death, leaving the arena, logging out or running out of time = fail + cooldown.
  */
 public final class TrialService {
@@ -144,18 +144,23 @@ public final class TrialService {
 
         GuildData.Guild guild = GuildData.get(p.server).guild(GuildEvents.recentGuild(p));
         if (guild == null) { p.sendSystemMessage(red("Take the trial at a guild receptionist.")); refund(p, t); return; }
-        Entity boss = spawnBoss(arena, t);
-        if (boss != null) dressAsFounder(boss, guild);
+        // the Shadow copies the challenger exactly as they are right now
+        com.queenbee.kingdomguild.trial.ShadowEntity boss = com.queenbee.kingdomguild.trial.ShadowEntity.copy(arena, p,
+                new Vec3(t.bossSpawn[0], t.bossSpawn[1], t.bossSpawn[2]), t.shadowPower);
+        if (boss != null) {
+            boss.addTag(BOSS_TAG);
+            if (!arena.addFreshEntity(boss)) boss = null;
+        }
         if (boss == null) {
             p.teleportTo(p.server.getLevel(backDim), backPos.x, backPos.y, backPos.z, p.getYRot(), p.getXRot());
-            p.sendSystemMessage(red("The trial opponent couldn't be summoned (check the clone name and tab). Your fee was returned."));
+            p.sendSystemMessage(red("Your Shadow couldn't be summoned. Your fee was returned."));
             refund(p, t);
             return;
         }
         ACTIVE.put(rank, new Active(p.getUUID(), rank, boss.getUUID(), System.currentTimeMillis() + t.timeLimitSeconds * 1000L, backDim, backPos,
                 guild.id));
         title(p, Component.literal(rank + " Trial").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                Component.literal("Defeat " + founderName(guild) + ", Guildmaster of " + guild.name + ", within " + (t.timeLimitSeconds / 60) + " minutes").withStyle(ChatFormatting.YELLOW));
+                Component.literal("Defeat your Shadow within " + (t.timeLimitSeconds / 60) + " minutes").withStyle(ChatFormatting.YELLOW));
         KingdomGuild.LOG.info("{} started the {} trial", p.getGameProfile().getName(), rank);
     }
 
@@ -167,47 +172,9 @@ public final class TrialService {
         if (!p.getInventory().add(s)) p.drop(s, false);
     }
 
-    /** Spawns a fresh copy of the CNPC clone with CustomNPCs' own command, then finds and tags it. */
-    private static Entity spawnBoss(ServerLevel level, GuildConfig.Trial t) {
-        BlockPos pos = BlockPos.containing(t.bossSpawn[0], t.bossSpawn[1], t.bossSpawn[2]);
-        AABB around = new AABB(pos).inflate(3);
-        java.util.Set<UUID> before = new java.util.HashSet<>();
-        for (Entity e : level.getEntities((Entity) null, around, e -> e instanceof LivingEntity)) before.add(e.getUUID());
-        String name = t.cloneName.contains(" ") ? "\"" + t.cloneName.replace("\"", "") + "\"" : t.cloneName;
-        String cmd = "noppes clone spawn " + name + " " + t.cloneTab + " " + pos.getX() + " " + pos.getY() + " " + pos.getZ();
-        level.getServer().getCommands().performPrefixedCommand(
-                level.getServer().createCommandSourceStack().withLevel(level).withPosition(Vec3.atCenterOf(pos)).withPermission(4).withSuppressedOutput(), cmd);
-        for (Entity e : level.getEntities((Entity) null, around, e -> e instanceof LivingEntity && !(e instanceof ServerPlayer))) {
-            if (!before.contains(e.getUUID())) {
-                e.addTag(BOSS_TAG);
-                return e;
-            }
-        }
-        return null;
-    }
-
     /** Name of the player the guild's trial opponent is modelled on: its founder (older guilds: the guildmaster). */
     public static String founderName(GuildData.Guild g) {
         return g.founderName != null && !g.founderName.isBlank() ? g.founderName : g.masterName;
-    }
-
-    /** Gives the spawned CNPC the founder's skin and name through CustomNPCs' API (by reflection, so CNPC stays optional). */
-    private static void dressAsFounder(Entity boss, GuildData.Guild g) {
-        String name = founderName(g);
-        if (name == null || name.isBlank()) return;
-        try {
-            Class<?> apiClass = Class.forName("noppes.npcs.api.NpcAPI");
-            Object api = apiClass.getMethod("Instance").invoke(null);
-            Object npc = apiClass.getMethod("getIEntity", Entity.class).invoke(api, boss);
-            Object display = npc.getClass().getMethod("getDisplay").invoke(npc);
-            display.getClass().getMethod("setName", String.class).invoke(display, name);
-            display.getClass().getMethod("setTitle", String.class).invoke(display, "Guildmaster of " + g.name);
-            display.getClass().getMethod("setSkinPlayer", String.class).invoke(display, name);
-            try { npc.getClass().getMethod("updateClient").invoke(npc); } catch (NoSuchMethodException ignored) {}
-        } catch (Throwable e) {
-            KingdomGuild.LOG.warn("Couldn't give the trial opponent {}'s look: {}", name, e.toString());
-            boss.setCustomName(Component.literal(name));
-        }
     }
 
     // ---------- end ----------
@@ -320,14 +287,6 @@ public final class TrialService {
         t.dimension = p.level().dimension().location().toString();
         GuildConfig.saveTrials();
         return (boss ? "Boss" : "Player") + " spawn for the " + rank.toUpperCase(Locale.ROOT) + " trial set here.";
-    }
-
-    public static String setClone(String rank, int tab, String name) {
-        GuildConfig.Trial t = GuildConfig.trials.trials.computeIfAbsent(rank.toUpperCase(Locale.ROOT), k -> new GuildConfig.Trial());
-        t.cloneTab = tab;
-        t.cloneName = name;
-        GuildConfig.saveTrials();
-        return "The " + rank.toUpperCase(Locale.ROOT) + " trial opponent is clone \"" + name + "\" (tab " + tab + ").";
     }
 
     private TrialService() {}

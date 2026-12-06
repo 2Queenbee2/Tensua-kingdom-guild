@@ -108,17 +108,11 @@ public final class GuildCommands {
                             String msg = TrialService.setPoint(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "trial"), true);
                             c.getSource().sendSuccess(() -> Component.literal(msg), true);
                             return 1;
-                        }))
-                        .then(Commands.literal("clone").then(Commands.argument("tab", IntegerArgumentType.integer(0))
-                                .then(Commands.argument("name", StringArgumentType.greedyString()).executes(c -> {
-                                    c.getSource().sendSuccess(() -> Component.literal(TrialService.setClone(StringArgumentType.getString(c, "trial"),
-                                            IntegerArgumentType.getInteger(c, "tab"), StringArgumentType.getString(c, "name"))), true);
-                                    return 1;
-                                }))))))
+                        }))))
                 .then(Commands.literal("info").executes(c -> {
                     MutableComponent out = Component.literal("== Trials ==").withStyle(ChatFormatting.GOLD);
                     GuildConfig.trials.trials.forEach((rank, t) -> out.append(Component.literal("\n" + rank + ": " + (t.ready() ? "ready" : "NOT SET UP")
-                            + "  clone=" + (t.cloneName.isBlank() ? "-" : t.cloneName + " (tab " + t.cloneTab + ")")
+                            + "  shadow power=" + t.shadowPower + "x"
                             + "  exp=" + t.requiredExp + "  fee=" + GuildService.feeText(t.fee) + "  cooldown=" + t.cooldownHours + "h  time=" + t.timeLimitSeconds + "s").withStyle(t.ready() ? ChatFormatting.GREEN : ChatFormatting.RED)));
                     c.getSource().sendSuccess(() -> out, false);
                     return 1;
@@ -132,7 +126,8 @@ public final class GuildCommands {
                             + "\nStrafe %.0f%%, back off %.0f%% (around %.0f%% HP), jumps %.0f%%, heals at %.0f%% HP",
                             f.hits, f.meleeHits, f.rangedHits, f.critShare() * 100, f.preferredDistance(),
                             f.strafeShare() * 100, f.retreatShare() * 100, f.retreatHealth() * 100, f.jumpShare() * 100, f.healHealth() * 100)).withStyle(ChatFormatting.GRAY));
-            f.skills.entrySet().stream().sorted((a, b) -> b.getValue().combatUses - a.getValue().combatUses).limit(8).forEach(en ->
+            out.append(Component.literal("\nRace line: " + (f.raceLine.isEmpty() ? "-" : String.join(" > ", f.raceLine))).withStyle(ChatFormatting.GRAY));
+            f.skills.entrySet().stream().filter(en -> f.inRaceLine(en.getValue())).sorted((a, b) -> b.getValue().combatUses - a.getValue().combatUses).limit(8).forEach(en ->
                     out.append(Component.literal(String.format(Locale.ROOT, "\n  %s: %d in fights, ~%.1f blocks, ~%.0f%% HP, every ~%.0fs",
                             en.getKey(), en.getValue().combatUses, en.getValue().avgDistance(), en.getValue().avgHealth() * 100, en.getValue().avgGapSeconds())).withStyle(ChatFormatting.WHITE)));
             c.getSource().sendSuccess(() -> out, false);

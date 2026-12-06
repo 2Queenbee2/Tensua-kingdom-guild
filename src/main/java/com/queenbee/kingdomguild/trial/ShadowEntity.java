@@ -1,0 +1,318 @@
+package com.queenbee.kingdomguild.trial;
+
+import com.queenbee.kingdomguild.KingdomGuild;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Random;
+import java.util.UUID;
+
+/**
+ * The trial Shadow: a copy of the challenger as they are at the moment the trial starts (skin, gear, stats, energy,
+ * current race) that fights the way the guild has watched them fight, using 3 of their current skills.
+ */
+public class ShadowEntity extends Monster {
+    private static final EntityDataAccessor<Optional<UUID>> COPY_OF = SynchedEntityData.defineId(ShadowEntity.class, EntityDataSerializers.OPTIONAL_UUID);
+    private static final ResourceLocation POWER = ResourceLocation.fromNamespaceAndPath(KingdomGuild.MODID, "trial_power");
+
+    // ----- brain (server only, not saved: a Shadow never outlives its trial) -----
+    CombatRecorder.CombatProfile style = new CombatRecorder.CombatProfile();
+    final List<String> skills = new ArrayList<>();
+    final List<Integer> modes = new ArrayList<>();
+    final List<Long> nextUse = new ArrayList<>();
+    int heals;
+    ItemStack healItem = ItemStack.EMPTY;
+    UUID challenger;
+    private boolean topUp = true;
+
+    public ShadowEntity(EntityType<? extends Monster> type, Level level) {
+        super(type, level);
+        setPersistenceRequired();
+        xpReward = 0;
+        for (EquipmentSlot s : EquipmentSlot.values()) setDropChance(s, 0f);
+    }
+
+    public static AttributeSupplier.Builder attributes() {
+        AttributeSupplier.Builder b = Monster.createMonsterAttributes();
+        // accept every attribute in the game (Tensura's included) so the player's stats can all be copied
+        BuiltInRegistries.ATTRIBUTE.holders().forEach(b::add);
+        return b.add(Attributes.MAX_HEALTH, 20).add(Attributes.ATTACK_DAMAGE, 1).add(Attributes.MOVEMENT_SPEED, 0.1)
+                .add(Attributes.FOLLOW_RANGE, 64).add(Attributes.ARMOR, 0);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder b) {
+        super.defineSynchedData(b);
+        b.define(COPY_OF, Optional.empty());
+    }
+
+    /** The player this Shadow copies (client uses it for the skin). */
+    public Optional<UUID> copyOf() { return entityData.get(COPY_OF); }
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(1, new FightLikeThem(this));
+    }
+
+    // ---------- copying the player ----------
+
+    public static ShadowEntity copy(ServerLevel level, ServerPlayer p, Vec3 at, double power) {
+        ShadowEntity s = TrialEntities.SHADOW.get().create(level);
+        if (s == null) return null;
+        s.challenger = p.getUUID();
+        s.entityData.set(COPY_OF, Optional.of(p.getUUID()));
+        s.moveTo(at.x, at.y, at.z, p.getYRot(), 0);
+        s.setCustomName(Component.literal(p.getGameProfile().getName()));
+        s.setCustomNameVisible(true);
+        s.style = com.queenbee.kingdomguild.GuildData.get(p.server).member(p.getUUID()).fight;
+
+        // stats as they are right now (race, level-ups, buffs from skills): base values + every modifier
+        for (Holder.Reference<Attribute> h : BuiltInRegistries.ATTRIBUTE.holders().toList()) {
+            AttributeInstance from = p.getAttribute(h), to = s.getAttribute(h);
+            if (from == null || to == null) continue;
+            to.setBaseValue(from.getBaseValue());
+            for (AttributeModifier m : from.getModifiers()) {
+                try { if (!to.hasModifier(m.id())) to.addTransientModifier(m); } catch (Throwable ignored) {}
+            }
+        }
+        if (power != 1.0) {
+            for (Holder<Attribute> a : List.of(Attributes.MAX_HEALTH, Attributes.ATTACK_DAMAGE)) {
+                AttributeInstance i = s.getAttribute(a);
+                if (i != null) i.addPermanentModifier(new AttributeModifier(POWER, power - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            }
+        }
+        // gear as it is right now
+        for (EquipmentSlot slot : EquipmentSlot.values()) s.setItemSlot(slot, p.getItemBySlot(slot).copy());
+        // energy pool and current race (Tensura / ManasCore), so its skills can be cast the same way
+        ShadowSkills.copyStorage("io.github.manasmods.tensura.storage.ep.ExistenceStorage", p, s);
+        ShadowSkills.copyStorage("io.github.manasmods.manascore.race.impl.RaceStorage", p, s);
+
+        // 3 of the skills the player has now, chosen from how they've fought in their current race
+        Random rng = new Random();
+        List<String> learned = ShadowSkills.teach(s, ShadowSkills.pick(p, s.style, 3, rng));
+        for (String id : learned) {
+            s.skills.add(id);
+            s.modes.add(s.style.modeFor(id));
+            s.nextUse.add(0L);
+        }
+        // healing: up to 3 uses of what the player carries
+        for (ItemStack st : p.getInventory().items) {
+            if (st.is(Items.ENCHANTED_GOLDEN_APPLE) || st.is(Items.GOLDEN_APPLE) || isHealPotion(st)) {
+                if (s.healItem.isEmpty()) s.healItem = st.copyWithCount(1);
+                s.heals = Math.min(3, s.heals + st.getCount());
+            }
+        }
+        s.setHealth(s.getMaxHealth());
+        KingdomGuild.LOG.info("Shadow of {} uses {}", p.getGameProfile().getName(), learned.isEmpty() ? "no skills" : String.join(", ", learned));
+        return s;
+    }
+
+    private static boolean isHealPotion(ItemStack st) {
+        PotionContents c = st.get(DataComponents.POTION_CONTENTS);
+        return c != null && (c.is(Potions.HEALING) || c.is(Potions.STRONG_HEALING) || c.is(Potions.REGENERATION) || c.is(Potions.STRONG_REGENERATION));
+    }
+
+    public List<String> skillIds() { return skills; }
+
+    // ---------- life ----------
+
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        if (topUp && tickCount > 2 && !level().isClientSide()) { setHealth(getMaxHealth()); topUp = false; }   // after gear bonuses apply
+    }
+
+    @Override public boolean removeWhenFarAway(double d) { return false; }
+    @Override protected boolean shouldDropLoot() { return false; }
+    @Override public boolean shouldDropExperience() { return false; }
+    @Override protected void dropCustomDeathLoot(ServerLevel level, DamageSource src, boolean byPlayer) {}
+    @Override public void addAdditionalSaveData(CompoundTag t) { super.addAdditionalSaveData(t); }
+
+    LivingEntity foe() {
+        if (challenger != null && level() instanceof ServerLevel sl) {
+            if (sl.getEntity(challenger) instanceof LivingEntity le && le.isAlive()) return le;
+        }
+        return getTarget();
+    }
+
+    boolean holdsRanged() {
+        ItemStack m = getMainHandItem();
+        return m.getItem() instanceof BowItem || m.getItem() instanceof CrossbowItem;
+    }
+
+    void shootAt(LivingEntity t) {
+        ItemStack weapon = getMainHandItem();
+        AbstractArrow arrow = ProjectileUtil.getMobArrow(this, new ItemStack(Items.ARROW), 1.0f, weapon);
+        double dx = t.getX() - getX(), dy = t.getY(0.3333) - arrow.getY(), dz = t.getZ() - getZ();
+        arrow.shoot(dx, dy + Math.sqrt(dx * dx + dz * dz) * 0.2, dz, 2.2f, 4f);
+        arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
+        playSound(SoundEvents.ARROW_SHOOT, 1f, 1f / (getRandom().nextFloat() * 0.4f + 0.8f));
+        level().addFreshEntity(arrow);
+        swing(InteractionHand.MAIN_HAND);
+    }
+
+    void heal() {
+        heals--;
+        playSound(healItem.is(Items.POTION) ? SoundEvents.GENERIC_DRINK : SoundEvents.GENERIC_EAT, 1f, 1f);
+        if (healItem.is(Items.ENCHANTED_GOLDEN_APPLE)) {
+            addEffect(new MobEffectInstance(MobEffects.REGENERATION, 400, 1));
+            addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 2400, 3));
+        } else if (healItem.is(Items.GOLDEN_APPLE)) {
+            addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1));
+            addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 2400, 0));
+        } else {
+            heal(getMaxHealth() * 0.3f);
+        }
+    }
+
+    /** The brain: keeps the challenger's usual distance, moves like them, uses its 3 skills when they would. */
+    static class FightLikeThem extends Goal {
+        private final ShadowEntity s;
+        private int attackCooldown, retreatTicks, strafeTicks, strafeDir = 1, healCooldown;
+        private String held; private int heldMode, heldTicks;
+
+        FightLikeThem(ShadowEntity s) { this.s = s; setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP)); }
+
+        @Override public boolean canUse() { return s.foe() != null; }
+        @Override public boolean canContinueToUse() { return s.foe() != null; }
+        @Override public boolean requiresUpdateEveryTick() { return true; }
+
+        @Override public void stop() {
+            if (held != null) { ShadowSkills.release(s, held, heldMode); held = null; }
+            s.getNavigation().stop();
+        }
+
+        @Override
+        public void tick() {
+            LivingEntity t = s.foe();
+            if (t == null) return;
+            if (s.getTarget() != t) s.setTarget(t);
+            CombatRecorder.CombatProfile f = s.style;
+            double dist = s.distanceTo(t);
+            double hp = s.getHealth() / s.getMaxHealth();
+            s.getLookControl().setLookAt(t, 30f, 30f);
+            if (attackCooldown > 0) attackCooldown--;
+            if (healCooldown > 0) healCooldown--;
+
+            // a held skill keeps going until its time is up, like a held key
+            if (held != null) {
+                heldTicks--;
+                faceNow(t);
+                if (heldTicks <= 0) { ShadowSkills.release(s, held, heldMode); held = null; }
+                return;
+            }
+
+            // heal around the health the player usually heals at
+            if (s.heals > 0 && healCooldown == 0 && hp <= f.healHealth()) { s.heal(); healCooldown = 100; }
+
+            // skills: used at the range, health and pace the player used them
+            long now = s.level().getGameTime();
+            for (int i = 0; i < s.skills.size(); i++) {
+                if (now < s.nextUse.get(i)) continue;
+                String id = s.skills.get(i);
+                int mode = s.modes.get(i);
+                CombatRecorder.CombatProfile.SkillUse u = f.skills.get(id);
+                double wantDist = u == null ? -1 : u.avgDistance();
+                double wantHp = u == null ? 1 : u.avgHealth();
+                boolean rangeOk = wantDist < 0 || Math.abs(dist - wantDist) <= Math.max(3, wantDist * 0.5);
+                boolean healthOk = wantHp >= 0.95 || hp <= wantHp + 0.1;   // skills the player only used when hurt wait until hurt
+                if (!rangeOk || !healthOk || !ShadowSkills.ready(s, id, mode)) continue;
+                faceNow(t);
+                if (ShadowSkills.press(s, id, mode)) {
+                    double gap = u == null ? 8 : u.avgGapSeconds();
+                    s.nextUse.set(i, now + (long) (Math.max(1.5, gap) * 20 * (0.8 + s.getRandom().nextDouble() * 0.4)));
+                    int max = ShadowSkills.maxHeld(s, id);
+                    if (max > 0) { held = id; heldMode = mode; heldTicks = Math.min(max, 15 + s.getRandom().nextInt(25)); }
+                    return;
+                } else {
+                    s.nextUse.set(i, now + 40);
+                }
+            }
+
+            // back off when hurt, the way they do
+            if (retreatTicks > 0) {
+                retreatTicks--;
+                Vec3 away = s.position().subtract(t.position()).normalize().scale(6).add(s.position());
+                s.getNavigation().moveTo(away.x, away.y, away.z, 1.3);
+                return;
+            }
+            if (hp <= f.retreatHealth() && s.getRandom().nextDouble() < f.retreatShare() * 0.2) { retreatTicks = 30 + s.getRandom().nextInt(30); return; }
+
+            boolean ranged = s.holdsRanged() && f.rangedShare() >= 0.4;
+            double want = ranged ? Math.max(6, f.preferredDistance()) : Math.min(Math.max(1.5, f.preferredDistance()), 4);
+
+            if (strafeTicks > 0) {
+                strafeTicks--;
+                s.getMoveControl().strafe(dist > want + 1 ? 0.5f : dist < want - 1 ? -0.5f : 0f, 0.6f * strafeDir);
+            } else if (dist > want + 0.5) {
+                s.getNavigation().moveTo(t, dist > want + 6 ? 1.3 : 1.0);   // sprint in from far away
+            } else if (dist < want - 1.5 && ranged) {
+                s.getMoveControl().strafe(-0.6f, 0);
+            } else {
+                s.getNavigation().stop();
+                if (s.getRandom().nextDouble() < f.strafeShare() * 0.15) { strafeTicks = 15 + s.getRandom().nextInt(25); strafeDir = s.getRandom().nextBoolean() ? 1 : -1; }
+            }
+
+            // attacks
+            if (ranged) {
+                if (attackCooldown == 0 && dist <= 24 && s.getSensing().hasLineOfSight(t)) { s.shootAt(t); attackCooldown = 25; }
+                return;
+            }
+            double reach = s.getBbWidth() * 2 + t.getBbWidth() + 0.6;
+            if (dist <= reach + 1.5 && s.onGround() && attackCooldown <= 4 && s.getRandom().nextDouble() < f.critShare() * 0.5) s.getJumpControl().jump();   // jump crits
+            if (dist <= reach && attackCooldown == 0) {
+                s.swing(InteractionHand.MAIN_HAND);
+                s.doHurtTarget(t);
+                double speed = s.getAttributeValue(Attributes.ATTACK_SPEED);
+                attackCooldown = (int) Math.max(6, 20 / Math.max(0.5, speed));
+            }
+        }
+
+        private void faceNow(LivingEntity t) {
+            Vec3 d = t.getEyePosition().subtract(s.getEyePosition());
+            float yaw = (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90);
+            float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+            s.setYRot(yaw); s.setYHeadRot(yaw); s.yBodyRot = yaw; s.setXRot(pitch);
+        }
+    }
+}

@@ -131,8 +131,8 @@ public final class CombatRecorder {
             Class<?> eventResult = Class.forName("dev.architectury.event.EventResult");
             Object pass = eventResult.getMethod("pass").invoke(null);
             Object listener = Proxy.newProxyInstance(CombatRecorder.class.getClassLoader(), new Class<?>[]{listenerType}, (proxy, method, args) -> {
-                if (method.getName().equals("activateSkill") && args != null && args.length >= 2) {
-                    try { onSkill(args[0], args[1]); } catch (Throwable ignored) {}
+                if (method.getName().equals("activateSkill") && args != null && args.length >= 4) {
+                    try { onSkill(args[0], args[1], (Integer) args[3]); } catch (Throwable ignored) {}
                     return pass;
                 }
                 if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
@@ -143,6 +143,7 @@ public final class CombatRecorder {
             Method register = Class.forName("dev.architectury.event.Event").getMethod("register", Object.class);
             register.invoke(event, listener);
             KingdomGuild.LOG.info("Recording skill use for trial Shadows");
+            hookRaces(eventResult, pass);
         } catch (ClassNotFoundException e) {
             // ManasCore not installed: nothing to record
         } catch (Throwable t) {
@@ -150,7 +151,46 @@ public final class CombatRecorder {
         }
     }
 
-    private static void onSkill(Object changeable, Object entity) throws Exception {
+    /** Watches race changes: evolving keeps the race line, any other race change (prestige, reset) starts a new one. */
+    private static void hookRaces(Class<?> eventResult, Object pass) {
+        try {
+            Class<?> events = Class.forName("io.github.manasmods.manascore.race.api.RaceEvents");
+            Class<?> listenerType = Class.forName("io.github.manasmods.manascore.race.api.RaceEvents$SetRaceEvent");
+            Object event = events.getField("SET_RACE").get(null);
+            Object listener = Proxy.newProxyInstance(CombatRecorder.class.getClassLoader(), new Class<?>[]{listenerType}, (proxy, method, args) -> {
+                if (method.getName().equals("set") && args != null && args.length >= 3) {
+                    try {
+                        if (args[1] instanceof ServerPlayer p && args[2] != null) {
+                            String newRace = String.valueOf(args[2].getClass().getMethod("getRaceId").invoke(args[2]));
+                            boolean evolving = false;
+                            for (StackTraceElement el : Thread.currentThread().getStackTrace())
+                                if (el.getMethodName().toLowerCase(java.util.Locale.ROOT).contains("evolve")) { evolving = true; break; }
+                            onRaceChange(p, newRace, evolving);
+                        }
+                    } catch (Throwable ignored) {}
+                    return pass;
+                }
+                if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
+                if (method.getName().equals("equals")) return proxy == args[0];
+                if (method.getName().equals("toString")) return "KingdomGuild race watcher";
+                return pass;
+            });
+            Class.forName("dev.architectury.event.Event").getMethod("register", Object.class).invoke(event, listener);
+        } catch (ClassNotFoundException ignored) {
+        } catch (Throwable t) {
+            KingdomGuild.LOG.warn("Couldn't hook ManasCore race events: {}", t.toString());
+        }
+    }
+
+    private static void onRaceChange(ServerPlayer p, String newRace, boolean evolving) {
+        GuildData.Member m = GuildData.get(p.server).peek(p.getUUID());
+        if (m == null || !m.registered) return;
+        if (!evolving) m.fight.raceLine.clear();
+        if (!m.fight.raceLine.contains(newRace)) m.fight.raceLine.add(newRace);
+        GuildData.get(p.server).setDirty();
+    }
+
+    private static void onSkill(Object changeable, Object entity, int mode) throws Exception {
         if (!(entity instanceof ServerPlayer p) || !recording(p)) return;
         Object instance = changeable.getClass().getMethod("get").invoke(changeable);
         if (instance == null) return;
@@ -158,7 +198,9 @@ public final class CombatRecorder {
         boolean fighting = inCombat(p.getUUID());
         LivingEntity t = target(p);
         CombatProfile f = profile(p);
-        f.recordSkill(String.valueOf(id), fighting, t == null ? -1 : p.distanceTo(t), p.getHealth() / p.getMaxHealth());
+        String race = ShadowSkills.currentRace(p);
+        if (race != null && f.raceLine.isEmpty()) f.raceLine.add(race);
+        f.recordSkill(String.valueOf(id), race, mode, fighting, t == null ? -1 : p.distanceTo(t), p.getHealth() / p.getMaxHealth());
     }
 
     public static void forget(UUID player) {
@@ -177,12 +219,30 @@ public final class CombatRecorder {
         public int heals;
         public double sumHealHealth;
         public final Map<String, SkillUse> skills = new HashMap<>();
+        /** Races since the player's last prestige/reset (evolutions stay in the same line). */
+        public final java.util.List<String> raceLine = new java.util.ArrayList<>();
+
+        /** True if this skill was used during the player's current race line (or races aren't tracked at all). */
+        public boolean inRaceLine(SkillUse s) {
+            if (raceLine.isEmpty() || s.races.isEmpty()) return raceLine.isEmpty();
+            for (String r : s.races) if (raceLine.contains(r)) return true;
+            return false;
+        }
+
+        /** The skill mode the player used most. */
+        public int modeFor(String id) {
+            SkillUse s = skills.get(id);
+            if (s == null || s.modes.isEmpty()) return 0;
+            return s.modes.entrySet().stream().max(Map.Entry.comparingByValue()).get().getKey();
+        }
 
         public static class SkillUse {
             public int uses, combatUses;
             public double sumDistance, sumHealth;
             public int distanceSamples;
             public long lastUse;
+            public final java.util.Set<String> races = new java.util.HashSet<>();
+            public final Map<Integer, Integer> modes = new HashMap<>();
             public double sumGapSeconds;
             public int gaps;
 
@@ -191,9 +251,11 @@ public final class CombatRecorder {
             public double avgGapSeconds() { return gaps == 0 ? 8 : sumGapSeconds / gaps; }
         }
 
-        void recordSkill(String id, boolean inCombat, double distance, double health) {
+        void recordSkill(String id, String race, int mode, boolean inCombat, double distance, double health) {
             SkillUse s = skills.computeIfAbsent(id, k -> new SkillUse());
             s.uses++;
+            if (race != null) s.races.add(race);
+            s.modes.merge(mode, 1, Integer::sum);
             if (!inCombat) return;
             long now = System.currentTimeMillis();
             if (s.lastUse > 0 && now - s.lastUse < 120_000) { s.sumGapSeconds += (now - s.lastUse) / 1000.0; s.gaps++; }
@@ -228,9 +290,18 @@ public final class CombatRecorder {
                 x.putDouble("d", s.sumDistance);
                 x.putDouble("h", s.sumHealth);
                 x.putDouble("g", s.sumGapSeconds);
+                net.minecraft.nbt.ListTag rl = new net.minecraft.nbt.ListTag();
+                s.races.forEach(r -> rl.add(net.minecraft.nbt.StringTag.valueOf(r)));
+                x.put("races", rl);
+                CompoundTag md = new CompoundTag();
+                s.modes.forEach((k, v) -> md.putInt(String.valueOf(k), v));
+                x.put("modes", md);
                 sk.put(id, x);
             });
             t.put("skills", sk);
+            net.minecraft.nbt.ListTag line = new net.minecraft.nbt.ListTag();
+            raceLine.forEach(r -> line.add(net.minecraft.nbt.StringTag.valueOf(r)));
+            t.put("raceLine", line);
             return t;
         }
 
@@ -254,8 +325,14 @@ public final class CombatRecorder {
                 s.sumDistance = x.getDouble("d");
                 s.sumHealth = x.getDouble("h");
                 s.sumGapSeconds = x.getDouble("g");
+                net.minecraft.nbt.ListTag rl = x.getList("races", net.minecraft.nbt.Tag.TAG_STRING);
+                for (int k = 0; k < rl.size(); k++) s.races.add(rl.getString(k));
+                CompoundTag md = x.getCompound("modes");
+                for (String k : md.getAllKeys()) try { s.modes.put(Integer.parseInt(k), md.getInt(k)); } catch (NumberFormatException ignored) {}
                 f.skills.put(id, s);
             }
+            net.minecraft.nbt.ListTag line = t.getList("raceLine", net.minecraft.nbt.Tag.TAG_STRING);
+            for (int k = 0; k < line.size(); k++) f.raceLine.add(line.getString(k));
             return f;
         }
     }

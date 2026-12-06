@@ -126,8 +126,6 @@ public final class GuildConfig {
         public int cooldownHours = 72;
         public int timeLimitSeconds = 600;
         public int arenaRadius = 30;
-        public String cloneName = "";     // CustomNPCs clone (saved with the CNPC cloner)
-        public int cloneTab = 1;
         public String dimension = "";
         public double[] playerSpawn;      // x, y, z
         public double[] bossSpawn;        // x, y, z
@@ -135,19 +133,25 @@ public final class GuildConfig {
         public int guildExpReward;        // guild EXP for the guild the trial was taken at, when passed
         public Trial() {}
         Trial(int exp, int guildExp, String msg) { requiredExp = exp; guildExpReward = guildExp; npcMessage = msg; }
-        public boolean ready() { return !cloneName.isBlank() && !dimension.isBlank() && playerSpawn != null && bossSpawn != null; }
+        public double shadowPower = 1.0;  // Shadow's health and damage compared to the challenger (1.0 = exactly them)
+        public boolean ready() { return !dimension.isBlank() && playerSpawn != null && bossSpawn != null; }
     }
 
     public static class Trials {
-        public String _readme = "SS/SSS trials (need OWASkillLock + God Mode). The player fights a CustomNPCs clone in an arena. Set up in game with /guildadmin trial setup <SS|SSS> player|boss|clone <tab> <name>.";
+        public String _readme = "SS/SSS trials (need OWASkillLock + God Mode). The challenger fights their own Shadow: a copy of themselves as they are when the trial starts "
+                + "(skin, gear, stats, energy, current race) that fights the way the guild recorded them fighting since rank F, using 3 of their current combat skills. "
+                + "Set the arena with /guildadmin trial setup <SS|SSS> player|boss. shadowPower scales its health and damage. shadowSkillBlocklist: skill ids (or 'mod:*') the Shadow must never pick.";
+        public java.util.List<String> shadowSkillBlocklist = new java.util.ArrayList<>();
         public java.util.Map<String, Trial> trials = new java.util.LinkedHashMap<>();
         Trials() {
             trials.put("SS", new Trial(10000, 2000, "So, you wish to stand among the SS rank. Few gods have tried, fewer still have returned. "
-                    + "In the trial arena, the one who founded this guild will face you: {founder}. Defeat them alone within {time} minutes. "
-                    + "Fall, flee or run out of time, and you must wait before trying again. The fee is {fee}."));
-            trials.put("SSS", new Trial(20000, 5000, "The SSS trial... I haven't opened that gate in a long time. "
-                    + "{founder} will meet you there at full strength, holding nothing back. Defeat them alone within {time} minutes, and your name will be known across every kingdom. "
-                    + "The fee is {fee}. Are you certain?"));
+                    + "The guild has watched every fight you've fought since you were rank F. In the arena you will face the one who knows you best: yourself. "
+                    + "Defeat your Shadow alone within {time} minutes. Fall, flee or run out of time, and you must wait before trying again. The fee is {fee}."));
+            Trial sss = new Trial(20000, 5000, "The SSS trial... I haven't opened that gate in a long time. "
+                    + "Your Shadow will meet you there stronger than you are, holding nothing back. Defeat it alone within {time} minutes, and your name will be known across every kingdom. "
+                    + "The fee is {fee}. Are you certain?");
+            sss.shadowPower = 1.5;
+            trials.put("SSS", sss);
         }
     }
 

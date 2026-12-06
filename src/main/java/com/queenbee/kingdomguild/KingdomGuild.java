@@ -19,6 +19,8 @@ public class KingdomGuild {
     public KingdomGuild(IEventBus modBus, ModContainer container) {
         ModItems.ITEMS.register(modBus);
         ModMenus.MENUS.register(modBus);
+        com.queenbee.kingdomguild.trial.TrialEntities.ENTITIES.register(modBus);
+        modBus.addListener(com.queenbee.kingdomguild.trial.TrialEntities::attributes);
         modBus.addListener(GuildNetwork::register);
         modBus.addListener(KingdomGuild::creativeTabs);
 
