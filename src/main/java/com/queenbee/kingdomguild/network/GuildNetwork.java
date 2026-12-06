@@ -21,6 +21,8 @@ public final class GuildNetwork {
                 (p, ctx) -> ctx.enqueueWork(() -> ClientHandlers.openCard(p)));
         r.playToClient(OpenReceptionPayload.TYPE, OpenReceptionPayload.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> ClientHandlers.openReception(p)));
+        r.playToClient(OpenTrialPayload.TYPE, OpenTrialPayload.CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> ClientHandlers.openTrial(p)));
         r.playToClient(OpenBoardPayload.TYPE, OpenBoardPayload.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> ClientHandlers.openBoard(p)));
         r.playToServer(BoardActionPayload.TYPE, BoardActionPayload.CODEC,
@@ -64,6 +66,7 @@ public final class GuildNetwork {
                         case ReceptionActionPayload.ABANDON -> BountyService.abandon(sp, g);
                         case ReceptionActionPayload.PARTY_DISBAND -> com.queenbee.kingdomguild.PartyCommands.disband(sp);
                         case ReceptionActionPayload.START_TRIAL -> com.queenbee.kingdomguild.TrialService.start(sp);
+                        case ReceptionActionPayload.OPEN_TRIAL -> com.queenbee.kingdomguild.TrialService.openScreen(sp, GuildEvents.lastNpcName(sp));
                         case ReceptionActionPayload.SET_MAIN -> {
                             if (g.members.contains(sp.getUUID())) {
                                 data.member(sp.getUUID()).mainGuild = g.id;

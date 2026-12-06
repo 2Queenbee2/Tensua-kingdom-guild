@@ -131,15 +131,23 @@ public final class GuildConfig {
         public String dimension = "";
         public double[] playerSpawn;      // x, y, z
         public double[] bossSpawn;        // x, y, z
+        public String npcMessage = "";    // what the receptionist says on the trial screen ({fee}, {time}, {exp} are filled in)
         public Trial() {}
-        Trial(int exp) { requiredExp = exp; }
+        Trial(int exp, String msg) { requiredExp = exp; npcMessage = msg; }
         public boolean ready() { return !cloneName.isBlank() && !dimension.isBlank() && playerSpawn != null && bossSpawn != null; }
     }
 
     public static class Trials {
         public String _readme = "SS/SSS trials (need OWASkillLock + God Mode). The player fights a CustomNPCs clone in an arena. Set up in game with /guildadmin trial setup <SS|SSS> player|boss|clone <tab> <name>.";
         public java.util.Map<String, Trial> trials = new java.util.LinkedHashMap<>();
-        Trials() { trials.put("SS", new Trial(10000)); trials.put("SSS", new Trial(20000)); }
+        Trials() {
+            trials.put("SS", new Trial(10000, "So, you wish to stand among the SS rank. Few gods have tried, fewer still have returned. "
+                    + "In the trial arena a champion awaits. Face it alone and defeat it within {time} minutes. "
+                    + "Fall, flee or run out of time, and you must wait before trying again. The fee is {fee}."));
+            trials.put("SSS", new Trial(20000, "The SSS trial... I haven't opened that gate in a long time. "
+                    + "What waits beyond it was never meant to be beaten. Defeat it alone within {time} minutes, and your name will be known across every kingdom. "
+                    + "The fee is {fee}. Are you certain?"));
+        }
     }
 
     public static General general = new General();

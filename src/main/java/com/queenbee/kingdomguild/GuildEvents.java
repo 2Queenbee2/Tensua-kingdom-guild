@@ -32,7 +32,7 @@ public final class GuildEvents {
     public static final String RECEPTIONIST_TAG = "kingdom_guild.receptionist";
     private static final String GUILD_KEY = "kingdom_guild_guild";
 
-    private record Visit(UUID guild, long time) {}
+    private record Visit(UUID guild, long time, String npc) {}
     private static final Map<UUID, Visit> lastReception = new HashMap<>();
     private static final Map<UUID, String> tagCache = new HashMap<>();
 
@@ -48,6 +48,11 @@ public final class GuildEvents {
     public static void unlink(Entity e) {
         e.getPersistentData().remove(GUILD_KEY);
         e.removeTag(RECEPTIONIST_TAG);
+    }
+
+    public static String lastNpcName(ServerPlayer p) {
+        Visit v = lastReception.get(p.getUUID());
+        return v == null ? "Receptionist" : v.npc();
     }
 
     /** The guild this player was last shown at a receptionist, if within 2 minutes. */
@@ -96,16 +101,16 @@ public final class GuildEvents {
         openReception(sp, target, g);
     }
 
-    /** "Take the SS trial (10x Gold Coin)" when the player qualifies right now, else "". */
+    /** "SS Trial" / "SSS Trial" for licensed players who still have a trial ahead (SkillLock installed), else "". */
     private static String trialLabel(ServerPlayer sp) {
-        if (TrialService.problem(sp) != null) return "";
-        String rank = TrialService.nextTrial(GuildData.get(sp.server).peek(sp.getUUID()));
-        GuildConfig.Trial t = rank == null ? null : GuildConfig.trials.trials.get(rank);
-        return t == null ? "" : "Take the " + rank + " trial (" + GuildService.feeText(t.fee) + ")";
+        GuildData.Member m = GuildData.get(sp.server).peek(sp.getUUID());
+        if (m == null || !m.registered) return "";
+        String rank = TrialService.nextTrial(m);
+        return rank == null ? "" : rank + " Trial";
     }
 
     public static void openReception(ServerPlayer sp, Entity npc, GuildData.Guild g) {
-        lastReception.put(sp.getUUID(), new Visit(g.id, System.currentTimeMillis()));
+        lastReception.put(sp.getUUID(), new Visit(g.id, System.currentTimeMillis(), npc.getName().getString()));
         GuildData data = GuildData.get(sp.server);
         GuildData.Member m = data.peek(sp.getUUID());
         boolean licensed = m != null && m.registered;

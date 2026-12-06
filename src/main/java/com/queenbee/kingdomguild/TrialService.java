@@ -78,6 +78,46 @@ public final class TrialService {
         return top;
     }
 
+    /** The trial screen's checklist: each condition with whether it's met. */
+    public static List<com.queenbee.kingdomguild.network.OpenTrialPayload.Req> requirements(ServerPlayer p, String rank) {
+        List<com.queenbee.kingdomguild.network.OpenTrialPayload.Req> l = new java.util.ArrayList<>();
+        GuildData.Member m = GuildData.get(p.server).peek(p.getUUID());
+        GuildConfig.Trial t = GuildConfig.trials.trials.get(rank);
+        int exp = m == null ? 0 : m.exp;
+        int need = t == null ? 0 : t.requiredExp;
+        if (GuildConfig.general.trialRanksRequireGodMode) l.add(new com.queenbee.kingdomguild.network.OpenTrialPayload.Req("God Mode", GuildService.isGod(p)));
+        if (rank.equals("SS")) {
+            GuildConfig.RankDef r = m == null ? null : GuildService.rank(m);
+            l.add(new com.queenbee.kingdomguild.network.OpenTrialPayload.Req("Guild rank " + topExpRank(), r != null && !r.trial && r.id.equalsIgnoreCase(topExpRank())));
+        } else {
+            l.add(new com.queenbee.kingdomguild.network.OpenTrialPayload.Req("Passed the SS trial", m != null && "SS".equalsIgnoreCase(m.trialRank)));
+        }
+        l.add(new com.queenbee.kingdomguild.network.OpenTrialPayload.Req(String.format(Locale.ROOT, "Guild EXP %,d / %,d", Math.min(exp, need), need), exp >= need));
+        long until = m == null ? 0 : m.trialCooldowns.getOrDefault(rank, 0L);
+        long now = System.currentTimeMillis();
+        l.add(new com.queenbee.kingdomguild.network.OpenTrialPayload.Req(until > now
+                ? "Cooldown: " + (long) Math.ceil((until - now) / 3_600_000.0) + " hour(s) left" : "No cooldown", until <= now));
+        l.add(new com.queenbee.kingdomguild.network.OpenTrialPayload.Req(t != null && t.ready() ? "Arena ready" : "Arena not set up yet", t != null && t.ready()));
+        if (ACTIVE.containsKey(rank)) l.add(new com.queenbee.kingdomguild.network.OpenTrialPayload.Req("Arena is busy", false));
+        return l;
+    }
+
+    /** Opens the trial screen for the player's next trial (sent from the receptionist). */
+    public static void openScreen(ServerPlayer p, String npcName) {
+        GuildData.Member m = GuildData.get(p.server).peek(p.getUUID());
+        String rank = nextTrial(m);
+        if (rank == null) { p.sendSystemMessage(Component.literal("You have already passed every trial.").withStyle(ChatFormatting.GOLD)); return; }
+        GuildConfig.Trial t = GuildConfig.trials.trials.get(rank);
+        String fee = t == null ? "Free" : GuildService.feeText(t.fee);
+        String msg = t == null ? "" : t.npcMessage
+                .replace("{fee}", fee)
+                .replace("{time}", String.valueOf(Math.max(1, t.timeLimitSeconds / 60)))
+                .replace("{exp}", String.valueOf(t.requiredExp));
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new com.queenbee.kingdomguild.network.OpenTrialPayload(
+                rank, npcName, msg, requirements(p, rank), fee,
+                t == null ? 0 : t.cooldownHours, t == null ? 0 : t.timeLimitSeconds / 60, problem(p) == null));
+    }
+
     public static boolean inTrial(UUID player) {
         for (Active a : ACTIVE.values()) if (a.player().equals(player)) return true;
         return false;

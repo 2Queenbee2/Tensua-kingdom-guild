@@ -64,7 +64,7 @@ public class ReceptionScreen extends Screen {
             y += 24;
         }
         if (!d.trial().isEmpty()) {
-            addRenderableWidget(Button.builder(Component.literal(d.trial()), b -> send(ReceptionActionPayload.START_TRIAL)).bounds(left, y, COL, 20).build());
+            addRenderableWidget(Button.builder(Component.literal(d.trial()), b -> send(ReceptionActionPayload.OPEN_TRIAL)).bounds(left, y, COL, 20).build());
         }
 
         // ---- bounty + party column ----
@@ -97,6 +97,7 @@ public class ReceptionScreen extends Screen {
     }
 
     private void send(int action) {
+        TrialScreen.lastGuild = d.guildId();
         PacketDistributor.sendToServer(new ReceptionActionPayload(d.guildId(), action));
         onClose();
     }

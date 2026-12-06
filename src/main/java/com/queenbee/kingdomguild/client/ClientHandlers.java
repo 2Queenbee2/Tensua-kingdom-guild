@@ -13,5 +13,7 @@ public final class ClientHandlers {
 
     public static void openBoard(OpenBoardPayload p) { Minecraft.getInstance().setScreen(new BoardScreen(p)); }
 
+    public static void openTrial(com.queenbee.kingdomguild.network.OpenTrialPayload p) { Minecraft.getInstance().setScreen(new TrialScreen(p)); }
+
     private ClientHandlers() {}
 }
