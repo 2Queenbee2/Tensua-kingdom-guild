@@ -113,51 +113,62 @@ public final class GuildEvents {
 
     // ---------- soulbound card ----------
 
-    @SubscribeEvent
-    public static void onToss(ItemTossEvent e) {
-        ItemEntity ie = e.getEntity();
-        ItemStack s = ie.getItem();
-        if (!(s.getItem() instanceof GuildCardItem)) return;
-        Player p = e.getPlayer();
-        if (p.isCreative()) return;
-        if (p.getInventory().getFreeSlot() >= 0) {
-            e.setCanceled(true);
-            p.getInventory().add(s.copy());
-            if (p instanceof ServerPlayer sp) sp.sendSystemMessage(Component.literal("Your Guild Card is soulbound and can't be dropped.").withStyle(ChatFormatting.GRAY));
-        } else {
-            // no room to give it back: let it drop, but only its owner can pick it up and it never despawns
-            UUID owner = GuildCardItem.owner(s);
-            ie.setTarget(owner != null ? owner : p.getUUID());
-            ie.setUnlimitedLifetime();
-        }
+    private static boolean isCard(ItemStack s) { return s.getItem() instanceof GuildCardItem; }
+
+    private static void markPending(net.minecraft.server.MinecraftServer server, UUID owner) {
+        if (owner == null) return;
+        GuildData d = GuildData.get(server);
+        GuildData.Member m = d.peek(owner);
+        if (m != null && m.registered) { m.cardPending = true; d.setDirty(); }
+    }
+
+    /** Gives the card back if it was lost and the player has room. */
+    private static void returnPendingCard(ServerPlayer sp) {
+        GuildData d = GuildData.get(sp.server);
+        GuildData.Member m = d.peek(sp.getUUID());
+        if (m == null || !m.cardPending) return;
+        if (GuildService.hasOwnCard(sp)) { m.cardPending = false; d.setDirty(); return; }
+        if (sp.getInventory().getFreeSlot() < 0 || !sp.isAlive()) return;
+        m.cardPending = false;
+        d.setDirty();
+        GuildService.giveCard(sp);
+        sp.sendSystemMessage(Component.literal("Your soulbound Guild Card returned to you.").withStyle(ChatFormatting.LIGHT_PURPLE));
     }
 
     @SubscribeEvent
+    public static void onToss(ItemTossEvent e) {
+        ItemStack s = e.getEntity().getItem();
+        if (!isCard(s)) return;
+        Player p = e.getPlayer();
+        if (p.isCreative()) return;
+        e.setCanceled(true);
+        if (!p.getInventory().add(s.copy()) && p instanceof ServerPlayer sp) markPending(sp.server, GuildCardItem.owner(s));
+        if (p instanceof ServerPlayer sp) sp.sendSystemMessage(Component.literal("Your Guild Card is soulbound and can't be dropped.").withStyle(ChatFormatting.GRAY));
+    }
+
+    /** Runs before other mods (graves, Flan death protection) so the card never leaves the player. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onDrops(LivingDropsEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer sp)) return;
-        boolean removed = false;
         Iterator<ItemEntity> it = e.getDrops().iterator();
         while (it.hasNext()) {
             ItemStack s = it.next().getItem();
-            if (s.getItem() instanceof GuildCardItem && sp.getUUID().equals(GuildCardItem.owner(s))) { it.remove(); removed = true; }
+            if (isCard(s)) { it.remove(); markPending(sp.server, GuildCardItem.owner(s)); }
         }
-        if (removed) {
-            GuildData d = GuildData.get(sp.server);
-            d.member(sp.getUUID()).cardPending = true;
-            d.setDirty();
-        }
+    }
+
+    /** Safety net: a Guild Card can never exist on the ground. Its owner gets it back instead. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onItemSpawn(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
+        if (e.getLevel().isClientSide() || !(e.getEntity() instanceof ItemEntity ie) || !isCard(ie.getItem())) return;
+        if (e.loadedFromDisk() && GuildCardItem.owner(ie.getItem()) == null) return;
+        e.setCanceled(true);
+        if (e.getLevel().getServer() != null) markPending(e.getLevel().getServer(), GuildCardItem.owner(ie.getItem()));
     }
 
     @SubscribeEvent
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (!(e.getEntity() instanceof ServerPlayer sp)) return;
-        GuildData d = GuildData.get(sp.server);
-        GuildData.Member m = d.peek(sp.getUUID());
-        if (m != null && m.cardPending) {
-            m.cardPending = false;
-            d.setDirty();
-            if (!GuildService.hasOwnCard(sp)) GuildService.giveCard(sp);
-        }
+        if (e.getEntity() instanceof ServerPlayer sp) returnPendingCard(sp);
     }
 
     // ---------- guild tag ----------
@@ -183,6 +194,7 @@ public final class GuildEvents {
         if (e.getEntity() instanceof ServerPlayer sp) {
             tagCache.remove(sp.getUUID());
             GuildService.updateCards(sp);
+            returnPendingCard(sp);
         }
     }
 
@@ -199,6 +211,7 @@ public final class GuildEvents {
     public static void onServerTick(ServerTickEvent.Post e) {
         if (++tick % 100 != 0) return;
         for (ServerPlayer sp : e.getServer().getPlayerList().getPlayers()) {
+            returnPendingCard(sp);
             String key = GuildService.tagKey(sp);
             String old = tagCache.put(sp.getUUID(), key);
             if (old == null || !old.equals(key)) {
