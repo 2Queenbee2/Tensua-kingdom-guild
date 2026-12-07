@@ -32,6 +32,8 @@ public class GuildData extends SavedData {
         public UUID mainGuild;          // guild shown in their name tag and on the card
         public UUID sponsoredBy;        // a King/Lord sponsored them to found one guild
         public UUID sponsorKingdom;
+        public long lastJoin;           // when they last joined/transferred into a guild
+        public long lastLeave;          // when they last left a guild
 
         CompoundTag save() {
             CompoundTag t = new CompoundTag();
@@ -47,6 +49,8 @@ public class GuildData extends SavedData {
             if (mainGuild != null) t.putUUID("mainGuild", mainGuild);
             if (sponsoredBy != null) t.putUUID("sponsoredBy", sponsoredBy);
             if (sponsorKingdom != null) t.putUUID("sponsorKingdom", sponsorKingdom);
+            t.putLong("lastJoin", lastJoin);
+            t.putLong("lastLeave", lastLeave);
             return t;
         }
 
@@ -63,6 +67,8 @@ public class GuildData extends SavedData {
             if (t.hasUUID("mainGuild")) m.mainGuild = t.getUUID("mainGuild");
             if (t.hasUUID("sponsoredBy")) m.sponsoredBy = t.getUUID("sponsoredBy");
             if (t.hasUUID("sponsorKingdom")) m.sponsorKingdom = t.getUUID("sponsorKingdom");
+            m.lastJoin = t.getLong("lastJoin");
+            m.lastLeave = t.getLong("lastLeave");
             return m;
         }
     }

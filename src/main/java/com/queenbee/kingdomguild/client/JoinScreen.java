@@ -35,18 +35,20 @@ public class JoinScreen extends Screen {
         this.d = d;
     }
 
-    private boolean free() { return "Free".equalsIgnoreCase(d.regFee()); }
-    private int panelH() { return step == 0 ? 150 : 214; }
+    private boolean transfer() { return !d.currentGuild().isEmpty(); }
+    private String cost() { return transfer() ? d.transferCost() : d.regFee(); }
+    private boolean free() { return "Free".equalsIgnoreCase(cost()); }
+    private int panelH() { return step == 0 ? (transfer() ? 170 : 150) : (transfer() ? 244 : 214); }
     private int top() { return height / 2 - panelH() / 2; }
     private int padX() { return width / 2 - PAD_W / 2; }
-    private int padY() { return top() + 108; }
+    private int padY() { return top() + (transfer() ? 138 : 108); }
 
     @Override
     protected void init() {
         clearWidgets();
         int y = top() + panelH() - 30;
         if (step == 0) {
-            addRenderableWidget(Button.builder(Component.literal(free() ? "Yes, please!" : "Pay " + d.regFee()), b -> { step = 1; init(); })
+            addRenderableWidget(Button.builder(Component.literal(free() ? "Yes, please!" : "Pay " + cost()), b -> { step = 1; init(); })
                     .bounds(width / 2 - 140, y, 136, 20).build());
             addRenderableWidget(Button.builder(Component.literal("Maybe later"), b -> onClose()).bounds(width / 2 + 4, y, 136, 20).build());
         } else {
@@ -137,18 +139,23 @@ public class JoinScreen extends Screen {
             int ty = y + 32;
             g.drawString(font, d.npcName() + ":", x + 12, ty, BROWN, false);
             ty += 12;
-            String msg = "Oh, I'm so delighted to have you join us! "
-                    + (free() ? "Joining is free, so let's get your Guild Card ready."
-                              : "There's a small joining fee of " + d.regFee() + ", and then we'll get your Guild Card ready.")
-                    + " All that's left is to sign our charter.";
+            String msg = transfer()
+                    ? "Moving over from " + d.currentGuild() + "? We'd be delighted to have you! To transfer, you'll sign a waiver giving up your membership of "
+                      + d.currentGuild() + ", and pay our joining fee plus the asset transfer fee to move your Guild Card and records over"
+                      + (free() ? "." : ": " + cost() + " in all.")
+                    : "Oh, I'm so delighted to have you join us! "
+                      + (free() ? "Joining is free, so let's get your Guild Card ready."
+                                : "There's a small joining fee of " + cost() + ", and then we'll get your Guild Card ready.")
+                      + " All that's left is to sign our charter.";
             for (FormattedCharSequence line : font.split(Component.literal(msg), W - 24)) { g.drawString(font, line, x + 12, ty, INK, false); ty += 10; }
         } else {
-            g.drawCenteredString(font, "Charter of " + d.guild(), width / 2, y + 7, CREAM);
+            g.drawCenteredString(font, (transfer() ? "Transfer Waiver & Charter of " : "Charter of ") + d.guild(), width / 2, y + 7, CREAM);
             int ty = y + 32;
-            String oath = "I, " + name + ", pledge to serve " + d.guild() + " with honour: to take on bounties faithfully, "
+            String oath = (transfer() ? "I, " + name + ", relinquish all rights and membership in " + d.currentGuild() + ", and " : "I, " + name + ", ")
+                    + "pledge to serve " + d.guild() + " with honour: to take on bounties faithfully, "
                     + "to stand by my fellow adventurers, and to uphold the good name of the guild.";
             for (FormattedCharSequence line : font.split(Component.literal(oath), W - 24)) { g.drawString(font, line, x + 12, ty, INK, false); ty += 10; }
-            if (!free()) g.drawString(font, "Joining fee: " + d.regFee(), x + 12, y + 92, BROWN, false);
+            if (!free()) g.drawString(font, (transfer() ? "Joining + asset transfer fee: " : "Joining fee: ") + cost(), x + 12, padY() - 16, BROWN, false);
 
             int px = padX(), py = padY();
             g.drawString(font, "✖", px + 4, py + PAD_H - 24, 0xFF9C8058, false);

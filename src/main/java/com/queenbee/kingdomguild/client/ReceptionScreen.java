@@ -50,10 +50,15 @@ public class ReceptionScreen extends Screen {
 
         // ---- guild column ----
         if (!d.isMember()) {
-            Button join = Button.builder(Component.literal("Join the guild"), b -> {
+            boolean transfer = !d.currentGuild().isEmpty();
+            Button join = Button.builder(Component.literal(transfer ? "Transfer to this guild" : "Join the guild"), b -> {
                 TrialScreen.lastGuild = d.guildId();
                 minecraft.setScreen(new JoinScreen(d));
             }).size(COL, 20).build();
+            if (!d.joinBlock().isEmpty()) {
+                join.active = false;
+                join.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(d.joinBlock())));
+            }
             join.active = d.members() < d.maxMembers();
             leftCol.add(join);
         } else if (!d.isMain()) leftCol.add(btn("Make main guild", ReceptionActionPayload.SET_MAIN));
@@ -108,6 +113,8 @@ public class ReceptionScreen extends Screen {
         if (d.canAccept()) return "Here to accept a bounty?";
         if (d.isMember()) return "Welcome back.";
         if (d.members() >= d.maxMembers()) return "Sorry, we're full right now.";
+        if (!d.joinBlock().isEmpty()) return d.joinBlock();
+        if (!d.currentGuild().isEmpty()) return "Oh, a member of " + d.currentGuild() + "? Thinking of moving over?";
         return "Hi, welcome! What can I do for you?";
     }
 

@@ -321,11 +321,49 @@ public final class GuildService {
     // ---------- membership ----------
 
     /** Joins a guild at its receptionist. Issues the license (card) on first join. */
+    /** Guilds the player would have to give up to join g (empty = a plain join). */
+    public static List<GuildData.Guild> transferFrom(ServerPlayer p, GuildData.Guild g) {
+        List<GuildData.Guild> cur = new ArrayList<>(GuildData.get(p.server).guildsOf(p.getUUID()));
+        cur.removeIf(x -> x.id.equals(g.id));
+        return GuildConfig.general.maxGuildsPerPlayer <= 1 || cur.size() >= GuildConfig.general.maxGuildsPerPlayer ? cur : List.of();
+    }
+
+    /** Why the player can't join/transfer into g right now (null = they can), and how long is left. */
+    public static String joinBlock(ServerPlayer p, GuildData.Guild g, long[] waitOut) {
+        GuildData.Member m = GuildData.get(p.server).member(p.getUUID());
+        long now = System.currentTimeMillis();
+        List<GuildData.Guild> from = transferFrom(p, g);
+        if (!from.isEmpty()) {
+            for (GuildData.Guild o : from)
+                if (p.getUUID().equals(o.master)) return "You lead " + o.name + ". Hand it over with /guild transfer before moving to another guild.";
+            long until = m.lastJoin + GuildConfig.general.transferLockHours * 3_600_000L;
+            if (m.lastJoin > 0 && until > now) { waitOut[0] = until - now; return "You only just joined " + from.get(0).name + ". You can transfer in " + com.queenbee.kingdomguild.bounty.BountyData.Bounty.left(until - now) + "."; }
+        } else {
+            long until = m.lastLeave + GuildConfig.general.rejoinWaitHours * 3_600_000L;
+            if (m.lastLeave > 0 && until > now) { waitOut[0] = until - now; return "You left a guild recently. You can join again in " + com.queenbee.kingdomguild.bounty.BountyData.Bounty.left(until - now) + "."; }
+        }
+        return null;
+    }
+
+    public static String transferCostText() {
+        GuildConfig.Fee j = GuildConfig.general.joinFee, t = GuildConfig.general.transferFee;
+        boolean jf = j == null || j.isFree(), tf = t == null || t.isFree();
+        if (jf && tf) return "Free";
+        if (jf) return feeText(t);
+        if (tf) return feeText(j);
+        return feeText(j) + " + " + feeText(t);
+    }
+
     public static void join(ServerPlayer p, GuildData.Guild g) {
         GuildData data = GuildData.get(p.server);
         GuildData.Member m = data.member(p.getUUID());
         if (g.members.contains(p.getUUID())) { p.sendSystemMessage(Component.literal("You're already a member of " + g.name + ".").withStyle(ChatFormatting.YELLOW)); return; }
-        if (data.guildsOf(p.getUUID()).size() >= GuildConfig.general.maxGuildsPerPlayer) {
+        long[] wait = {0};
+        String block = joinBlock(p, g, wait);
+        if (block != null) { p.sendSystemMessage(Component.literal(block).withStyle(ChatFormatting.RED)); return; }
+        List<GuildData.Guild> from = transferFrom(p, g);
+        boolean transfer = !from.isEmpty();
+        if (!transfer && data.guildsOf(p.getUUID()).size() >= GuildConfig.general.maxGuildsPerPlayer) {
             p.sendSystemMessage(Component.literal("You can be in at most " + GuildConfig.general.maxGuildsPerPlayer + " guilds. Leave one first.").withStyle(ChatFormatting.RED));
             return;
         }
@@ -339,20 +377,28 @@ public final class GuildService {
             return;
         }
         boolean first = !m.registered;
-        GuildConfig.Fee license = first ? GuildConfig.general.registrationFee : null;
-        if (!canPay(p, GuildConfig.general.joinFee, license)) {
-            p.sendSystemMessage(Component.literal("Joining costs " + joinCostText(m) + ".").withStyle(ChatFormatting.RED));
+        GuildConfig.Fee second = transfer ? GuildConfig.general.transferFee : first ? GuildConfig.general.registrationFee : null;
+        if (!canPay(p, GuildConfig.general.joinFee, second)) {
+            p.sendSystemMessage(Component.literal((transfer ? "Transferring costs " + transferCostText() : "Joining costs " + joinCostText(m)) + ".").withStyle(ChatFormatting.RED));
             return;
         }
         takeFee(p, GuildConfig.general.joinFee);
-        if (license != null) takeFee(p, license);
+        if (second != null) takeFee(p, second);
+        // the waiver: membership of the old guild ends
+        for (GuildData.Guild o : from) {
+            o.members.remove(p.getUUID());
+            p.sendSystemMessage(Component.literal("You relinquished your membership of " + o.name + ".").withStyle(ChatFormatting.GRAY));
+        }
         g.members.add(p.getUUID());
-        if (m.mainGuild == null || data.guild(m.mainGuild) == null) m.mainGuild = g.id;
+        if (transfer || m.mainGuild == null || data.guild(m.mainGuild) == null) m.mainGuild = g.id;
+        m.lastJoin = System.currentTimeMillis();
         m.registered = true;
         data.setDirty();
         if (first) giveCard(p);
+        else updateCards(p);
         refreshName(p);
-        p.sendSystemMessage(Component.literal("Welcome to " + g.name + "!" + (first ? " Here is your Guild Card. You start at rank " + rank(m).id + "." : "")).withStyle(ChatFormatting.GREEN));
+        p.sendSystemMessage(Component.literal("Welcome to " + g.name + "!" + (first ? " Here is your Guild Card. You start at rank " + rank(m).id + "."
+                : transfer ? " Your Guild Card and records have been transferred. You can't transfer again for " + GuildConfig.general.transferLockHours + " hours." : "")).withStyle(ChatFormatting.GREEN));
         if (first) openCard(p);   // show the new card straight away
     }
 
@@ -366,9 +412,11 @@ public final class GuildService {
         g.members.remove(p.getUUID());
         GuildData.Member m = data.member(p.getUUID());
         if (g.id.equals(m.mainGuild)) m.mainGuild = null;
+        m.lastLeave = System.currentTimeMillis();
         data.setDirty();
         refreshName(p);
-        p.sendSystemMessage(Component.literal("You left " + g.name + ".").withStyle(ChatFormatting.YELLOW));
+        p.sendSystemMessage(Component.literal("You left " + g.name + "." + (GuildConfig.general.rejoinWaitHours > 0
+                ? " You can join a guild again in " + GuildConfig.general.rejoinWaitHours + " hours." : "")).withStyle(ChatFormatting.YELLOW));
     }
 
     public static void replaceCard(ServerPlayer p) {

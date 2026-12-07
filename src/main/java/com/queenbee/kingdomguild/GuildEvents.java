@@ -129,7 +129,10 @@ public final class GuildEvents {
                 data.partyOf(sp.getUUID()) != null,
                 data.partyOf(sp.getUUID()) != null && sp.getUUID().equals(data.partyOf(sp.getUUID()).leader),
                 data.partyOf(sp.getUUID()) != null && data.partyOf(sp.getUUID()).registered && g.id.equals(data.partyOf(sp.getUUID()).guild),
-                trialLabel(sp)));
+                trialLabel(sp),
+                g.members.contains(sp.getUUID()) ? "" : GuildService.transferFrom(sp, g).stream().map(x -> x.name).findFirst().orElse(""),
+                GuildService.transferCostText(),
+                g.members.contains(sp.getUUID()) ? "" : java.util.Objects.requireNonNullElse(GuildService.joinBlock(sp, g, new long[1]), "")));
     }
 
     // ---------- soulbound card ----------

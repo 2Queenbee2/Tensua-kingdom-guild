@@ -34,7 +34,10 @@ public final class GuildConfig {
         public Fee replacementCardFee = new Fee("tensura:silver_coin", 5);
         public Fee guildCreateFee = new Fee("tensura:gold_coin", 0);
         public boolean requireKingdomToJoin = false;
-        public int maxGuildsPerPlayer = 3;
+        public int maxGuildsPerPlayer = 1;       // one guild at a time; joining another is a transfer
+        public Fee transferFee = new Fee("tensura:bronze_coin", 50);     // "asset transfer fee" when moving from one guild to another (on top of joinFee)
+        public int transferLockHours = 24;       // after joining or transferring, how long before they may transfer again
+        public int rejoinWaitHours = 24;         // after leaving a guild, how long before they may join any guild
         public int maxGuildsLedPerPlayer = 1;
         public int maxPartySize = 5;
         public boolean trialRanksRequireGodMode = true;            // SS / SSS only for players with OWASkillLock God Mode
