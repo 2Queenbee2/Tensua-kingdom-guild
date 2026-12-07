@@ -50,8 +50,10 @@ public class ReceptionScreen extends Screen {
 
         // ---- guild column ----
         if (!d.isMember()) {
-            String label = d.licensed() ? "Join " + d.guild() : "Join + license (" + d.regFee() + ")";
-            Button join = btn(label, ReceptionActionPayload.JOIN);
+            Button join = Button.builder(Component.literal("Join the guild"), b -> {
+                TrialScreen.lastGuild = d.guildId();
+                minecraft.setScreen(new JoinScreen(d));
+            }).size(COL, 20).build();
             join.active = d.members() < d.maxMembers();
             leftCol.add(join);
         } else if (!d.isMain()) leftCol.add(btn("Make main guild", ReceptionActionPayload.SET_MAIN));
@@ -106,7 +108,7 @@ public class ReceptionScreen extends Screen {
         if (d.canAccept()) return "Here to accept a bounty?";
         if (d.isMember()) return "Welcome back.";
         if (d.members() >= d.maxMembers()) return "Sorry, we're full right now.";
-        return "Looking to join us?";
+        return "Hi, welcome! What can I do for you?";
     }
 
     @Override

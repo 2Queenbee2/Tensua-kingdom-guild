@@ -200,6 +200,33 @@ public final class GuildService {
 
     // ---------- fees ----------
 
+    /** What joining costs this player: the join fee, plus the license fee if it's their first guild. */
+    public static String joinCostText(GuildData.Member m) {
+        boolean first = m == null || !m.registered;
+        GuildConfig.Fee j = GuildConfig.general.joinFee, r = GuildConfig.general.registrationFee;
+        boolean jf = j == null || j.isFree(), rf = !first || r == null || r.isFree();
+        if (jf && rf) return "Free";
+        if (rf) return feeText(j);
+        if (jf) return feeText(r);
+        return feeText(j) + " + " + feeText(r);
+    }
+
+    private static boolean canPay(ServerPlayer p, GuildConfig.Fee a, GuildConfig.Fee b) {
+        if (p.isCreative()) return true;
+        java.util.Map<Item, Integer> need = new java.util.HashMap<>();
+        for (GuildConfig.Fee f : new GuildConfig.Fee[]{a, b}) {
+            if (f == null || f.isFree()) continue;
+            Item it = feeItem(f);
+            if (it != Items.AIR) need.merge(it, f.count, Integer::sum);
+        }
+        for (var en : need.entrySet()) {
+            int have = 0;
+            for (int i = 0; i < p.getInventory().getContainerSize(); i++) { ItemStack s = p.getInventory().getItem(i); if (s.is(en.getKey())) have += s.getCount(); }
+            if (have < en.getValue()) return false;
+        }
+        return true;
+    }
+
     public static String feeText(GuildConfig.Fee fee) {
         if (fee == null || fee.isFree()) return "Free";
         Item item = feeItem(fee);
@@ -306,10 +333,13 @@ public final class GuildService {
             return;
         }
         boolean first = !m.registered;
-        if (first && !takeFee(p, GuildConfig.general.registrationFee)) {
-            p.sendSystemMessage(Component.literal("Your guild license costs " + feeText(GuildConfig.general.registrationFee) + ".").withStyle(ChatFormatting.RED));
+        GuildConfig.Fee license = first ? GuildConfig.general.registrationFee : null;
+        if (!canPay(p, GuildConfig.general.joinFee, license)) {
+            p.sendSystemMessage(Component.literal("Joining costs " + joinCostText(m) + ".").withStyle(ChatFormatting.RED));
             return;
         }
+        takeFee(p, GuildConfig.general.joinFee);
+        if (license != null) takeFee(p, license);
         g.members.add(p.getUUID());
         if (m.mainGuild == null || data.guild(m.mainGuild) == null) m.mainGuild = g.id;
         m.registered = true;
@@ -317,6 +347,7 @@ public final class GuildService {
         if (first) giveCard(p);
         refreshName(p);
         p.sendSystemMessage(Component.literal("Welcome to " + g.name + "!" + (first ? " Here is your Guild Card. You start at rank " + rank(m).id + "." : "")).withStyle(ChatFormatting.GREEN));
+        if (first) openCard(p);   // show the new card straight away
     }
 
     public static void leave(ServerPlayer p, GuildData.Guild g) {

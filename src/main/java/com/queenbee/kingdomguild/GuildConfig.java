@@ -29,7 +29,8 @@ public final class GuildConfig {
 
     public static class General {
         public String _readme = "Guild settings. Run /guildadmin reload after editing.";
-        public Fee registrationFee = new Fee("tensura:silver_coin", 0);
+        public Fee registrationFee = new Fee("tensura:silver_coin", 0);   // one-time guild license (first guild only)
+        public Fee joinFee = new Fee("tensura:bronze_coin", 10);         // paid each time a player joins a guild
         public Fee replacementCardFee = new Fee("tensura:silver_coin", 5);
         public Fee guildCreateFee = new Fee("tensura:gold_coin", 0);
         public boolean requireKingdomToJoin = false;

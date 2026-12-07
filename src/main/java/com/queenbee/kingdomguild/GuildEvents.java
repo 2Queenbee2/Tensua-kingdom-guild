@@ -120,7 +120,7 @@ public final class GuildEvents {
                 g.id.toString(), npc.getName().getString(), g.name, lvl.level, g.members.size(), lvl.maxMembers,
                 g.members.contains(sp.getUUID()), main != null && main.id.equals(g.id), sp.getUUID().equals(g.master),
                 licensed, GuildService.hasOwnCard(sp),
-                GuildService.feeText(GuildConfig.general.registrationFee),
+                GuildService.joinCostText(m),
                 GuildService.feeText(GuildConfig.general.replacementCardFee),
                 !com.queenbee.kingdomguild.bounty.BountyService.findPaper(sp, g.id, com.queenbee.kingdomguild.item.BountyPaperItem.TAKEN).isEmpty(),
                 !com.queenbee.kingdomguild.bounty.BountyService.findPaper(sp, g.id, com.queenbee.kingdomguild.item.BountyPaperItem.COMPLETE).isEmpty(),
