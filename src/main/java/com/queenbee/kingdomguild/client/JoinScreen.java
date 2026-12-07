@@ -47,15 +47,15 @@ public class JoinScreen extends Screen {
         int y = top() + panelH() - 30;
         if (step == 0) {
             addRenderableWidget(Button.builder(Component.literal(free() ? "Yes, please!" : "Pay " + d.regFee()), b -> { step = 1; init(); })
-                    .bounds(width / 2 - 124, y, 120, 20).build());
-            addRenderableWidget(Button.builder(Component.literal("Maybe later"), b -> onClose()).bounds(width / 2 + 4, y, 120, 20).build());
+                    .bounds(width / 2 - 140, y, 136, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("Maybe later"), b -> onClose()).bounds(width / 2 + 4, y, 136, 20).build());
         } else {
             addRenderableWidget(Button.builder(Component.literal("Clear"), b -> { strokes.clear(); ink = 0; updateSign(); })
-                    .bounds(width / 2 - 124, y, 80, 20).build());
-            signButton = Button.builder(Component.literal("Sign & join"), b -> sign()).bounds(width / 2 - 40, y, 80, 20).build();
+                    .bounds(width / 2 - 140, y, 80, 20).build());
+            signButton = Button.builder(Component.literal("Sign & join"), b -> sign()).bounds(width / 2 - 52, y, 104, 20).build();
             addRenderableWidget(signButton);
             addRenderableWidget(Button.builder(Component.literal("Back"), b -> { step = 0; strokes.clear(); ink = 0; init(); })
-                    .bounds(width / 2 + 44, y, 80, 20).build());
+                    .bounds(width / 2 + 60, y, 80, 20).build());
             updateSign();
         }
     }
