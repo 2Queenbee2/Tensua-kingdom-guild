@@ -94,10 +94,10 @@ public class GuildCardScreen extends Screen {
             text(g, l1, ax(L.quest.x), ay(L.quest.cy1), fitScale(l1, 1.3f * k(), L.quest.maxWidth * s), card.quest().isEmpty() ? INK_SOFT : INK, false, false);
             text(g, l2, ax(L.quest.x), ay(L.quest.cy2), fitScale(l2, 1f * k(), L.quest.maxWidth * s), INK_SOFT, false, false);
         }
-        // party, in bold beside the rank
+        // party, beside the rank
         if (!card.party().isEmpty()) {
             String label = "Party: " + card.party();
-            net.minecraft.network.chat.Component bold = net.minecraft.network.chat.Component.literal(label).withStyle(net.minecraft.ChatFormatting.BOLD);
+            net.minecraft.network.chat.Component bold = net.minecraft.network.chat.Component.literal(label);   // same plain font as the guild title (bold looked clumped)
             int px, py; float maxW, sc;
             if (L.party != null) {
                 px = ax(L.party.x); py = ay(L.party.cy);
