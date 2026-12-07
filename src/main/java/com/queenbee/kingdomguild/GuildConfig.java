@@ -9,6 +9,8 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -306,6 +308,45 @@ public final class GuildConfig {
 
     public static Prices prices = new Prices();
 
+    public static class Jobs {
+        public String _readme = "Kingdom jobs (/job). Players in a kingdom take one job at a time; it lasts jobHours, then the same job can't be retaken for cooldownHours. "
+                + "Doing the work earns job XP (capped per real day) and pays coins every payEverySeconds. Job levels give a small attribute perk. "
+                + "Each job: label, desc, counts (what earns XP), attr (attribute for the perk), perLevel (perk per level), xp per action, pay (coin multiplier).";
+        public boolean enabled = true;
+        public boolean payFromVault = false;     // false: coins are new (given to the worker). true: paid out of the kingdom vault
+        public int xpPerBronze = 250;            // job XP worth 1 bronze coin (each job's pay multiplies this)
+        public int dailyXpCap = 3000;
+        public int maxLevel = 20;
+        public int jobHours = 24;
+        public int cooldownHours = 24;
+        public int payEverySeconds = 60;
+        public List<String> assignRanks = new ArrayList<>(List.of("KING", "LORD"));
+        public String coin = "tensura:bronze_coin";
+        public int bossHealth = 100;             // non-monster mobs with this much health still count for Guards
+        public Map<String, Job> jobs = new LinkedHashMap<>();
+
+        public static class Job {
+            public String label, desc, counts, attr;
+            public double perLevel, pay;
+            public int xp;
+            public Job() {}
+            Job(String label, String desc, String counts, String attr, double perLevel, int xp, double pay) {
+                this.label = label; this.desc = desc; this.counts = counts; this.attr = attr; this.perLevel = perLevel; this.xp = xp; this.pay = pay;
+            }
+        }
+
+        Jobs() {
+            jobs.put("guard", new Job("Guard", "Kill hostile mobs.", "Hostile monsters and bosses (anything with 100+ health, even if it drops no XP). Not animals, villagers or tamed pets.", "minecraft:generic.attack_damage", 0.15, 10, 1.5));
+            jobs.put("miner", new Job("Miner", "Mine ores.", "Any ore block, including modded ores. Stone and other blocks do not count.", "minecraft:player.mining_efficiency", 0.4, 8, 1.25));
+            jobs.put("farmer", new Job("Farmer", "Harvest fully grown crops.", "Crops only when fully grown (wheat, carrots, potatoes, beetroot and similar). Unripe crops do not count.", "minecraft:generic.luck", 0.1, 4, 1));
+            jobs.put("hunter", new Job("Hunter", "Hunt animals and mobs that drop food.", "Any animal or mob that drops a food item (meat, fish, eggs and similar). Tamed pets, villagers and players do not count.", "minecraft:generic.movement_speed", 0.002, 6, 1.1));
+            jobs.put("fisher", new Job("Fisher", "Catch fish with a fishing rod.", "Each successful catch with a fishing rod. Junk and treasure count too.", "minecraft:generic.oxygen_bonus", 0.15, 5, 1));
+            jobs.put("lumberjack", new Job("Lumberjack", "Chop logs.", "Any log, including stripped logs. Planks and leaves do not count.", "minecraft:player.block_break_speed", 0.04, 2, 0.75));
+        }
+    }
+
+    public static Jobs jobs = new Jobs();
+
     public static General general = new General();
     public static Trials trials = new Trials();
     public static Bounties bounties = new Bounties();
@@ -321,6 +362,7 @@ public final class GuildConfig {
         bounties = read("bounties.json", Bounties.class, new Bounties());
         trials = read("trials.json", Trials.class, new Trials());
         prices = read("item_prices.json", Prices.class, new Prices());
+        jobs = read("jobs.json", Jobs.class, new Jobs());
         for (LevelDef d : levels.levels) if (d.boardSections <= 0) d.boardSections = 1;
         if (levels.levels == null || levels.levels.isEmpty()) levels.levels = Levels.defaults();
         if (general.guildNameMaxLength > GUILD_NAME_HARD_MAX || general.guildNameMaxLength < 1) general.guildNameMaxLength = GUILD_NAME_HARD_MAX;

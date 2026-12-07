@@ -143,6 +143,21 @@ public final class KingdomsBridge {
         } catch (Throwable t) { return null; }
     }
 
+    /** A member of the player's kingdom by name: [uuid, exact name], or null. */
+    public static Object[] memberByName(UUID kingdomId, String name) {
+        if (!init()) return null;
+        try {
+            Object m = getInstance.invoke(null);
+            Optional<?> k = (Optional<?>) m.getClass().getMethod("getKingdom", UUID.class).invoke(m, kingdomId);
+            if (k.isEmpty()) return null;
+            for (Object mem : (java.util.List<?>) k.get().getClass().getMethod("getMembers").invoke(k.get())) {
+                String n = String.valueOf(mem.getClass().getMethod("getPlayerName").invoke(mem));
+                if (n.equalsIgnoreCase(name)) return new Object[]{mem.getClass().getMethod("getPlayerId").invoke(mem), n};
+            }
+        } catch (Throwable t) { KingdomGuild.LOG.debug("memberByName: {}", t.toString()); }
+        return null;
+    }
+
     /** Disbands a kingdom through Tensura Kingdoms' own disband. */
     public static boolean disband(UUID kingdomId) {
         if (!init()) return false;
