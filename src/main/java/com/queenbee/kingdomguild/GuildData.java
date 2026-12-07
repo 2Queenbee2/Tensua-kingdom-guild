@@ -102,6 +102,10 @@ public class GuildData extends SavedData {
         public long created;
         public long renamed;
         public final Set<UUID> members = new LinkedHashSet<>();
+        public UUID vice;                       // vice master: takes over if the master leaves or goes inactive
+        public String viceName = "";
+        public long viceDeadline;               // master must name a vice by then, or one is picked (0 = no deadline running)
+        public final Map<UUID, Long> contrib = new HashMap<>();   // guild EXP each member brought in
 
         CompoundTag save() {
             CompoundTag t = new CompoundTag();
@@ -118,6 +122,12 @@ public class GuildData extends SavedData {
             ListTag l = new ListTag();
             for (UUID u : members) l.add(StringTag.valueOf(u.toString()));
             t.put("members", l);
+            if (vice != null) t.putUUID("vice", vice);
+            t.putString("viceName", viceName);
+            t.putLong("viceDeadline", viceDeadline);
+            CompoundTag ct = new CompoundTag();
+            contrib.forEach((k, v) -> ct.putLong(k.toString(), v));
+            t.put("contrib", ct);
             return t;
         }
 
@@ -137,6 +147,11 @@ public class GuildData extends SavedData {
             for (int i = 0; i < l.size(); i++) {
                 try { g.members.add(UUID.fromString(l.getString(i))); } catch (IllegalArgumentException ignored) {}
             }
+            if (t.hasUUID("vice")) g.vice = t.getUUID("vice");
+            g.viceName = t.getString("viceName");
+            g.viceDeadline = t.getLong("viceDeadline");
+            CompoundTag ct = t.getCompound("contrib");
+            for (String k : ct.getAllKeys()) try { g.contrib.put(UUID.fromString(k), ct.getLong(k)); } catch (IllegalArgumentException ignored) {}
             return g;
         }
     }

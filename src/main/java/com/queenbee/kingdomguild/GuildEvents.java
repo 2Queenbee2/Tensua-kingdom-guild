@@ -228,12 +228,14 @@ public final class GuildEvents {
             Dues.onLogin(sp);
             Quota.onLogin(sp);
             Guidebooks.onLogin(sp);
+            Leadership.onLogin(sp);
         }
     }
 
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
         tagCache.remove(e.getEntity().getUUID());
+        if (e.getEntity() instanceof ServerPlayer lp) Leadership.onLogout(lp);
         lastReception.remove(e.getEntity().getUUID());
         com.queenbee.kingdomguild.trial.CombatRecorder.forget(e.getEntity().getUUID());
     }
@@ -246,6 +248,7 @@ public final class GuildEvents {
         if (++tick % 400 == 0) KingdomWatch.tick(e.getServer());
         if (tick % 1200 == 0) {
             Dues.tick(e.getServer());
+            Leadership.tick(e.getServer());
             for (ServerPlayer qp : e.getServer().getPlayerList().getPlayers()) Quota.check(qp);
         }
         if (tick % 100 != 0) return;

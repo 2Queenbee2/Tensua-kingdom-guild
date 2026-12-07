@@ -74,6 +74,8 @@ public final class GuildCommands {
                 .then(Commands.literal("rename").then(Commands.argument("name", StringArgumentType.greedyString()).executes(GuildCommands::rename)))
                 .then(Commands.literal("transfer").then(Commands.argument("player", EntityArgument.player()).executes(GuildCommands::transfer)))
                 .then(Commands.literal("kick").then(Commands.argument("player", EntityArgument.player()).executes(GuildCommands::kick)))
+                .then(Commands.literal("vice").executes(GuildCommands::showVice)
+                        .then(Commands.argument("member", StringArgumentType.word()).suggests(GuildCommands::memberNames).executes(GuildCommands::setVice)))
                 .then(Commands.literal("disband").then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(MY_GUILDS).executes(GuildCommands::disband)))
                 .then(Commands.literal("sponsor").then(Commands.argument("player", EntityArgument.player()).executes(GuildCommands::sponsor)))
                 .then(Commands.literal("add").requires(perm(GuildPermissions.ADD))
@@ -198,9 +200,10 @@ public final class GuildCommands {
                     GuildData.Member qm = gd.member(qp.getUUID());
                     qm.quotaPausedUntil = weeks == 0 ? 0 : System.currentTimeMillis() + weeks * 7L * 86_400_000L;
                     qm.quotaStrikeUntil = 0; qm.quotaDone = 0; qm.quotaWeekStart = System.currentTimeMillis();
+                    if (weeks > 0) { qm.duesPaidUntil = Math.max(qm.duesPaidUntil, qm.quotaPausedUntil); qm.duesWarned = false; }
                     gd.setDirty();
-                    c.getSource().sendSuccess(() -> Component.literal(weeks == 0 ? "Unpaused " + qp.getGameProfile().getName() + "'s bounty quota."
-                            : "Paused " + qp.getGameProfile().getName() + "'s bounty quota for " + weeks + " week(s)."), true);
+                    c.getSource().sendSuccess(() -> Component.literal(weeks == 0 ? "Unpaused " + qp.getGameProfile().getName() + "'s bounty quota and dues."
+                            : "Paused " + qp.getGameProfile().getName() + "'s bounty quota and dues for " + weeks + " week(s). Dues are covered until the pause ends."), true);
                     return 1;
                 }))))
                 .then(Commands.literal("strike").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
@@ -234,7 +237,7 @@ public final class GuildCommands {
             mm.lastJoin = 0; mm.lastLeave = 0;
             gd.setDirty();
             com.queenbee.kingdomguild.bounty.BountyData bd = com.queenbee.kingdomguild.bounty.BountyData.get(rp.server);
-            bd.postCooldown.remove(rp.getUUID()); bd.postCount.remove(rp.getUUID()); bd.setDirty();
+            bd.postCooldown.remove(rp.getUUID()); bd.postCount.remove(rp.getUUID()); bd.sameTarget.keySet().removeIf(k -> k.startsWith(rp.getUUID() + "|")); bd.setDirty();
             c.getSource().sendSuccess(() -> Component.literal("Cleared " + rp.getGameProfile().getName() + "'s join, transfer, leave and posting timers."), true);
             return 1;
         })));
@@ -243,6 +246,7 @@ public final class GuildCommands {
             com.queenbee.kingdomguild.bounty.BountyData bd = com.queenbee.kingdomguild.bounty.BountyData.get(rp.server);
             bd.postCooldown.remove(rp.getUUID());
             bd.postCount.remove(rp.getUUID());
+            bd.sameTarget.keySet().removeIf(k -> k.startsWith(rp.getUUID() + "|"));
             bd.setDirty();
             c.getSource().sendSuccess(() -> Component.literal("Reset " + rp.getGameProfile().getName() + "'s bounty posting wait."), true);
             return 1;
@@ -326,6 +330,19 @@ public final class GuildCommands {
             deleteGuild(c.getSource(), g);
             return 1;
         })));
+        admin.then(Commands.literal("setvice").then(Commands.argument("player", EntityArgument.player())
+                .then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(c -> {
+                    ServerPlayer vp = EntityArgument.getPlayer(c, "player");
+                    GuildData.Guild g = find(c, "guild");
+                    if (g == null) return 0;
+                    if (!g.members.contains(vp.getUUID()) || vp.getUUID().equals(g.master)) {
+                        c.getSource().sendFailure(Component.literal(vp.getGameProfile().getName() + " must be a member of " + g.name + " other than its master."));
+                        return 0;
+                    }
+                    Leadership.setVice(vp.server, g, vp.getUUID());
+                    c.getSource().sendSuccess(() -> Component.literal(vp.getGameProfile().getName() + " is now vice master of " + g.name + "."), true);
+                    return 1;
+                }))));
         admin.then(Commands.literal("setmaster").then(Commands.argument("player", EntityArgument.player())
                 .then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(c -> {
                     ServerPlayer p = EntityArgument.getPlayer(c, "player");
@@ -424,6 +441,8 @@ public final class GuildCommands {
         String kingdom = "none";
         MutableComponent out = Component.literal("== " + g.name + " ==").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal("\nGuildmaster: " + g.masterName).withStyle(ChatFormatting.GRAY))
+                .append(Component.literal("\nVice master: " + (g.vice != null ? g.viceName : g.master == null ? "-" : g.viceDeadline > 0
+                        ? "none (picked automatically in " + com.queenbee.kingdomguild.bounty.BountyData.Bounty.left(Math.max(0, g.viceDeadline - System.currentTimeMillis())) + ")" : "none")).withStyle(ChatFormatting.GRAY))
                 .append(Component.literal("\nLevel " + l.level + "  (" + (next < 0 ? g.exp + " guild EXP, max level" : g.exp + " / " + next + " guild EXP") + ")").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal("\nMembers: " + g.members.size() + " / " + l.maxMembers + "   Board sections: " + l.boardSections).withStyle(ChatFormatting.GRAY));
         c.getSource().sendSuccess(() -> out, false);
@@ -474,9 +493,42 @@ public final class GuildCommands {
         if (!g.members.contains(to.getUUID())) { p.sendSystemMessage(Component.literal(to.getGameProfile().getName() + " is not a member of " + g.name + ".").withStyle(ChatFormatting.RED)); return 0; }
         g.master = to.getUUID();
         g.masterName = to.getGameProfile().getName();
+        if (to.getUUID().equals(g.vice)) { g.vice = null; g.viceName = ""; g.viceDeadline = System.currentTimeMillis() + GuildConfig.general.viceDeadlineHours * 3_600_000L; }
         GuildData.get(p.server).setDirty();
         p.sendSystemMessage(Component.literal(to.getGameProfile().getName() + " now leads " + g.name + ".").withStyle(ChatFormatting.GREEN));
         to.sendSystemMessage(Component.literal("You are now the guildmaster of " + g.name + ".").withStyle(ChatFormatting.GOLD));
+        return 1;
+    }
+
+    private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> memberNames(CommandContext<CommandSourceStack> c, com.mojang.brigadier.suggestion.SuggestionsBuilder b) {
+        ServerPlayer p = c.getSource().getPlayer();
+        GuildData.Guild g = p == null ? null : ledGuild(p);
+        List<String> names = new ArrayList<>();
+        if (g != null) for (UUID u : g.members) if (!u.equals(g.master)) names.add(Leadership.name(p.server, u));
+        return SharedSuggestionProvider.suggest(names, b);
+    }
+
+    private static int showVice(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        GuildData.Guild g = GuildService.mainGuild(p);
+        if (g == null) { p.sendSystemMessage(Component.literal("You're not in a guild.").withStyle(ChatFormatting.RED)); return 0; }
+        String text = g.vice != null ? g.name + "'s vice master is " + g.viceName + "."
+                : g.name + " has no vice master." + (g.viceDeadline > 0 ? " One will be picked automatically in "
+                + com.queenbee.kingdomguild.bounty.BountyData.Bounty.left(Math.max(0, g.viceDeadline - System.currentTimeMillis())) + "." : "");
+        p.sendSystemMessage(Component.literal(text).withStyle(ChatFormatting.GOLD));
+        if (p.getUUID().equals(g.master)) p.sendSystemMessage(Component.literal("Name one with /guild vice <member>.").withStyle(ChatFormatting.GRAY));
+        return 1;
+    }
+
+    private static int setVice(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        GuildData.Guild g = ledGuild(p);
+        if (g == null) { p.sendSystemMessage(Component.literal("Only the guildmaster can name a vice master.").withStyle(ChatFormatting.RED)); return 0; }
+        String want = StringArgumentType.getString(c, "member");
+        UUID found = null;
+        for (UUID u : g.members) if (!u.equals(g.master) && Leadership.name(p.server, u).equalsIgnoreCase(want)) found = u;
+        if (found == null) { p.sendSystemMessage(Component.literal(want + " isn't a member of " + g.name + " (and you can't name yourself).").withStyle(ChatFormatting.RED)); return 0; }
+        Leadership.setVice(p.server, g, found);
         return 1;
     }
 

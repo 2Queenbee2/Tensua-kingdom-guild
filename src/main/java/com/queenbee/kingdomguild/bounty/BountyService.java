@@ -126,6 +126,17 @@ public final class BountyService {
 
     // ---------- writing ----------
 
+    /** Time left before this player may post another bounty for the same item or creature (0 = allowed). */
+    public static long sameTargetWait(ServerPlayer p, String target) {
+        if (com.queenbee.kingdomguild.GuildService.bypass(p) || GuildConfig.bounties.sameTargetCooldownHours <= 0) return 0;
+        Long until = BountyData.get(p.server).sameTarget.get(p.getUUID() + "|" + target);
+        return until == null ? 0 : Math.max(0, until - System.currentTimeMillis());
+    }
+
+    private static String sameTargetMessage(String name, long wait) {
+        return "You posted a bounty for " + name + " recently. You can post another one for it in " + BountyData.Bounty.left(wait) + ".";
+    }
+
     public static void sign(ServerPlayer p, int type, String target, int amount, String rank) {
         if (!(p.containerMenu instanceof WriteBountyMenu menu)) return;
         ItemStack paper = p.getMainHandItem();
@@ -150,6 +161,8 @@ public final class BountyService {
             targetName = pretty(key);
             targetKey = i.get().getDescriptionId();
         }
+        long sameWait = sameTargetWait(p, targetId);
+        if (sameWait > 0) { p.sendSystemMessage(red(sameTargetMessage(targetName, sameWait))); return; }
         int max = GuildConfig.bounties.maxAmount, min = Math.max(1, GuildConfig.bounties.minAmount);
         if (amount < min || amount > max) { p.sendSystemMessage(red("Amount must be " + min + "-" + max + ".")); return; }
         if (rankIndex(rank) < 0) { p.sendSystemMessage(red("Pick a rank from F to S.")); return; }
@@ -308,6 +321,8 @@ public final class BountyService {
             return;
         }
         CompoundTag d = BountyPaperItem.data(paper);
+        long sameWait = sameTargetWait(p, d.getString("target"));
+        if (sameWait > 0) { p.sendSystemMessage(red(sameTargetMessage(d.getString("targetName"), sameWait))); return; }
         BountyData.Bounty b = new BountyData.Bounty();
         b.id = UUID.randomUUID();
         b.guild = g.id;
@@ -326,6 +341,8 @@ public final class BountyService {
         long life = GuildConfig.bounties.boardMs(b.rank);
         b.expiresAt = life > 0 ? b.created + life : 0;
         data.bounties.put(b.id, b);
+        if (GuildConfig.bounties.sameTargetCooldownHours > 0)
+            data.sameTarget.put(p.getUUID() + "|" + b.target, b.created + GuildConfig.bounties.sameTargetCooldownHours * 3_600_000L);
         int[] cnt = data.postCount.computeIfAbsent(p.getUUID(), k -> new int[]{0});
         cnt[0]++;
         String cycleNote = "";
@@ -506,7 +523,7 @@ public final class BountyService {
         }
         String bonusPart = bonus > 0 ? " The guild added a bonus of " + coinText(bonus) + "." : "";
         int guildExp = (int) Math.round(exp * GuildConfig.bounties.guildExpShare);
-        if (guildExp > 0) GuildService.addGuildExp(p.server, g, guildExp);
+        if (guildExp > 0) { GuildService.addGuildExp(p.server, g, guildExp); com.queenbee.kingdomguild.Leadership.credit(g, p.getUUID(), guildExp); }
         p.sendSystemMessage(green("Bounty complete!" + (party != null && party.registered ? "" : " You received " + b.rewardText + (exp > 0 ? " and " + exp + " EXP" : "") + ".")
                 + bonusPart + (guildExp > 0 ? " " + g.name + " gained " + guildExp + " guild EXP." : "")));
         ServerPlayer poster = b.poster == null ? null : p.server.getPlayerList().getPlayer(b.poster);

@@ -71,6 +71,10 @@ public final class GuildConfig {
         public String _foundReadme = "To found a guild the founder's kingdom needs members: 2 under 20 active players, 3 from 20, 5 from 40 (foundMembersSteps: activePlayers=members).";
         public java.util.Map<String, Integer> foundMembersSteps = new java.util.LinkedHashMap<>(java.util.Map.of("0", 2, "20", 3, "40", 5));
         public int maxGuildsLedPerPlayer = 1;
+        public String _viceReadme = "Every guild with 2+ members needs a vice master (named by the master with /guild vice). Without one for viceDeadlineHours the top contributor is picked. "
+                + "The vice takes over when the master leaves or hasn't logged in for masterInactiveDays.";
+        public int viceDeadlineHours = 72;
+        public int masterInactiveDays = 14;
         public int maxPartySize = 5;
         public boolean trialRanksRequireGodMode = true;            // SS / SSS only for players with OWASkillLock God Mode
         public String godModePermission = "owaskilllock.unlocked_godmode";
@@ -147,6 +151,7 @@ public final class GuildConfig {
         public int maxPostedPerPlayer = 3;
         public int postsPerCycle = 3;             // after posting this many, a player waits postCooldownHours before posting again
         public int postCooldownHours = 24;
+        public int sameTargetCooldownHours = 24;   // a poster can't post another bounty for the same item/creature for this long
         public int maxActivePerPlayer = 3;
         public int maxAmount = 256;
         public int minAmount = 10;                // no "kill 1 zombie" / "bring 1 apple" bounties

@@ -240,6 +240,7 @@ public final class TrialService {
             String guildPart = "";
             if (g != null && tr != null && tr.guildExpReward > 0) {
                 GuildService.addGuildExp(server, g, tr.guildExpReward);
+                Leadership.credit(g, a.player(), tr.guildExpReward);
                 guildPart = " " + g.name + " gains " + tr.guildExpReward + " guild EXP!";
             }
             server.getPlayerList().broadcastSystemMessage(Component.literal(name + " passed the " + a.rank() + " trial and is now an " + a.rank() + "-rank adventurer!" + guildPart)
@@ -293,7 +294,7 @@ public final class TrialService {
     public static void onDeath(LivingEntity dead, MinecraftServer server) {
         for (Active a : List.copyOf(ACTIVE.values())) {
             if (dead.getUUID().equals(a.boss())) { finish(server, a, true, ""); return; }
-            if (dead.getUUID().equals(a.player())) { finish(server, a, false, "you were defeated"); return; }
+            if (dead.getUUID().equals(a.player())) { com.queenbee.kingdomguild.trial.TrialKeep.mark(a.player()); finish(server, a, false, "you were defeated"); return; }
         }
     }
 

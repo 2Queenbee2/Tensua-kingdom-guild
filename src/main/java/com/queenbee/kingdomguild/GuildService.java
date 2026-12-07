@@ -337,7 +337,7 @@ public final class GuildService {
     public static String joinBlock(ServerPlayer p, GuildData.Guild g, long[] waitOut) {
         if (bypass(p)) {
             for (GuildData.Guild o : transferFrom(p, g))
-                if (p.getUUID().equals(o.master)) return "You lead " + o.name + ". Hand it over with /guild transfer before moving to another guild.";
+                if (p.getUUID().equals(o.master) && o.vice == null) return "You lead " + o.name + " and it has no vice master. Name one with /guild vice, or hand it over with /guild transfer, before moving to another guild.";
             return null;
         }
         GuildData.Member m = GuildData.get(p.server).member(p.getUUID());
@@ -345,7 +345,7 @@ public final class GuildService {
         java.util.List<GuildData.Guild> from = transferFrom(p, g);
         if (!from.isEmpty()) {
             for (GuildData.Guild o : from)
-                if (p.getUUID().equals(o.master)) return "You lead " + o.name + ". Hand it over with /guild transfer before moving to another guild.";
+                if (p.getUUID().equals(o.master) && o.vice == null) return "You lead " + o.name + " and it has no vice master. Name one with /guild vice, or hand it over with /guild transfer, before moving to another guild.";
             long until = m.lastJoin + GuildConfig.general.transferLockHours * 3_600_000L;
             if (m.lastJoin > 0 && until > now) { waitOut[0] = until - now; return "You only just joined " + from.get(0).name + ". You can transfer in " + com.queenbee.kingdomguild.bounty.BountyData.Bounty.left(until - now) + "."; }
         } else {
@@ -396,6 +396,7 @@ public final class GuildService {
         if (second != null) takeFee(p, second);
         // the waiver: membership of the old guild ends
         for (GuildData.Guild o : from) {
+            if (p.getUUID().equals(o.master)) Leadership.handOver(p.server, o, "moved to another guild");
             o.members.remove(p.getUUID());
             p.sendSystemMessage(Component.literal("You relinquished your membership of " + o.name + ".").withStyle(ChatFormatting.GRAY));
         }
@@ -415,8 +416,8 @@ public final class GuildService {
     public static void leave(ServerPlayer p, GuildData.Guild g) {
         GuildData data = GuildData.get(p.server);
         if (!g.members.contains(p.getUUID())) { p.sendSystemMessage(Component.literal("You're not in " + g.name + ".").withStyle(ChatFormatting.RED)); return; }
-        if (p.getUUID().equals(g.master)) {
-            p.sendSystemMessage(Component.literal("You lead " + g.name + ". Hand it over with /guild transfer or disband it with /guild disband.").withStyle(ChatFormatting.RED));
+        if (p.getUUID().equals(g.master) && !Leadership.handOver(p.server, g, "left the guild")) {
+            p.sendSystemMessage(Component.literal("You lead " + g.name + " and it has no vice master. Name one with /guild vice <member>, hand it over with /guild transfer, or disband it with /guild disband.").withStyle(ChatFormatting.RED));
             return;
         }
         g.members.remove(p.getUUID());
@@ -504,8 +505,8 @@ public final class GuildService {
             p.sendSystemMessage(Component.literal("You're in too many guilds to found another. Leave one first.").withStyle(ChatFormatting.RED));
             return null;
         }
-        if (oneGuild) for (GuildData.Guild o : current) if (p.getUUID().equals(o.master)) {
-            p.sendSystemMessage(Component.literal("You already lead " + o.name + ". Hand it over with /guild transfer first.").withStyle(ChatFormatting.RED));
+        if (oneGuild) for (GuildData.Guild o : current) if (p.getUUID().equals(o.master) && o.vice == null) {
+            p.sendSystemMessage(Component.literal("You already lead " + o.name + " and it has no vice master. Name one with /guild vice, or hand it over with /guild transfer, first.").withStyle(ChatFormatting.RED));
             return null;
         }
         String name = cleanName(rawName);
@@ -525,6 +526,7 @@ public final class GuildService {
         g.kingdom = k.map(KingdomsBridge.KingdomInfo::id).orElse(null);
         g.created = System.currentTimeMillis();
         if (oneGuild) for (GuildData.Guild o : current) {
+            if (p.getUUID().equals(o.master)) Leadership.handOver(p.server, o, "left to found a new guild");
             o.members.remove(p.getUUID());
             p.sendSystemMessage(Component.literal("You relinquished your membership of " + o.name + " to found your own guild.").withStyle(ChatFormatting.GRAY));
         }

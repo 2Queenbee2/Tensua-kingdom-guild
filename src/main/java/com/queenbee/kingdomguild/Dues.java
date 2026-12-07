@@ -23,6 +23,7 @@ public final class Dues {
     private static boolean applies(ServerPlayer p) {
         if (!GuildConfig.general.duesEnabled || GuildService.bypass(p)) return false;
         GuildData.Member m = GuildData.get(p.server).peek(p.getUUID());
+        if (m != null && m.quotaPausedUntil > System.currentTimeMillis()) return false;   // staff pause covers dues too
         return m != null && m.registered && !GuildData.get(p.server).guildsOf(p.getUUID()).isEmpty();
     }
 

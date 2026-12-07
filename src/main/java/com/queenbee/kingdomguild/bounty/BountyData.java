@@ -168,6 +168,8 @@ public class BountyData extends SavedData {
     /** Posting cycle per player: how many posted this cycle, and when they may post again after using them up. */
     public final Map<UUID, int[]> postCount = new HashMap<>();
     public final Map<UUID, Long> postCooldown = new HashMap<>();
+    /** "poster|target" -> when that poster may post a bounty for that item/creature again. */
+    public final Map<String, Long> sameTarget = new HashMap<>();
 
     public static BountyData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -248,6 +250,8 @@ public class BountyData extends SavedData {
                 if (x.getLong("until") > 0) d.postCooldown.put(u, x.getLong("until"));
             } catch (Exception ignored) {}
         }
+        CompoundTag st = tag.getCompound("sameTarget");
+        for (String k : st.getAllKeys()) d.sameTarget.put(k, st.getLong(k));
         return d;
     }
 
@@ -275,6 +279,11 @@ public class BountyData extends SavedData {
             pc.put(u.toString(), x);
         }
         tag.put("postCycle", pc);
+        long now = System.currentTimeMillis();
+        sameTarget.values().removeIf(t -> t <= now);
+        CompoundTag st = new CompoundTag();
+        sameTarget.forEach(st::putLong);
+        tag.put("sameTarget", st);
         return tag;
     }
 }
