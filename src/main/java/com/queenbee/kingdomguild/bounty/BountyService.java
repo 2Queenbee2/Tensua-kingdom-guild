@@ -860,7 +860,24 @@ public final class BountyService {
     }
 
     /** Strength tier of a mob: max health + 2x attack damage against the hunt tiers. */
+    /** The rank staff set for this mob in mobRanks, or null. Exact ids win over prefix* entries. */
+    public static String mobRankOverride(EntityType<?> type) {
+        java.util.Map<String, String> m = GuildConfig.bounties.mobRanks;
+        if (m == null || m.isEmpty()) return null;
+        String id = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
+        String exact = m.get(id);
+        if (exact != null) return exact.toUpperCase(Locale.ROOT);
+        String best = null; int bestLen = -1;
+        for (java.util.Map.Entry<String, String> e : m.entrySet()) {
+            String k = e.getKey();
+            if (k.endsWith("*") && id.startsWith(k.substring(0, k.length() - 1)) && k.length() > bestLen) { best = e.getValue(); bestLen = k.length(); }
+        }
+        return best == null ? null : best.toUpperCase(Locale.ROOT);
+    }
+
     public static GuildConfig.Bounties.HuntTier tierFor(EntityType<?> type) {
+        String forced = mobRankOverride(type);
+        if (forced != null) for (GuildConfig.Bounties.HuntTier tier : GuildConfig.bounties.huntTiers) if (tier.rank.equalsIgnoreCase(forced)) return tier;
         double strength = 20;
         try {
             @SuppressWarnings("unchecked")

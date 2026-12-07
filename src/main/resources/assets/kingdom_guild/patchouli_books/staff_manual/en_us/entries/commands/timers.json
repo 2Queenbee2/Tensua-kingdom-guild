@@ -11,7 +11,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(cmd)/guildadmin selftake true|false$(): let posters take their own bounty (testing)$(li)$(cmd)/guildadmin unlicense <p>$(): treat as never licensed"
+      "text": "$(li)$(cmd)/guildadmin selftake true|false$(): let posters take their own bounty (testing)$(li)$(cmd)/guildadmin mobrank <mob> [rank|clear]$(): check or force a mob's hunt rank$(li)$(cmd)/guildadmin unlicense <p>$(): treat as never licensed"
     }
   ]
 }

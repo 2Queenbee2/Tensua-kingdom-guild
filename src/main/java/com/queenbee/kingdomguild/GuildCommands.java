@@ -275,6 +275,35 @@ public final class GuildCommands {
             c.getSource().sendSuccess(() -> Component.literal("Testing: " + p.getGameProfile().getName() + " is treated as never licensed, so their next guild join charges the license fee and hands out a new Guild Card. Their guilds and EXP are kept."), true);
             return 1;
         })));
+        admin.then(Commands.literal("mobrank").then(Commands.argument("entity", net.minecraft.commands.arguments.ResourceLocationArgument.id())
+                .suggests((c, b) -> SharedSuggestionProvider.suggestResource(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.keySet().stream()
+                        .filter(id -> com.queenbee.kingdomguild.bounty.BountyService.isCreature(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(id))), b))
+                .executes(c -> {
+                    var id = net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "entity");
+                    if (!net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(id)) { c.getSource().sendFailure(Component.literal("No creature called " + id + ".")); return 0; }
+                    var t = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(id);
+                    String forced = com.queenbee.kingdomguild.bounty.BountyService.mobRankOverride(t);
+                    String rank = com.queenbee.kingdomguild.bounty.BountyService.tierFor(t).rank;
+                    c.getSource().sendSuccess(() -> Component.literal(id + " is rank " + rank + (forced != null ? " (set by staff)" : " (from its strength)") + "."), false);
+                    return 1;
+                })
+                .then(Commands.argument("rank", StringArgumentType.word())
+                        .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("F", "E", "D", "C", "B", "A", "S", "clear"), b))
+                        .executes(c -> {
+                            var id = net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "entity");
+                            String rank = StringArgumentType.getString(c, "rank").toUpperCase(Locale.ROOT);
+                            if (rank.equals("CLEAR")) {
+                                GuildConfig.bounties.mobRanks.remove(id.toString());
+                                GuildConfig.saveBounties();
+                                c.getSource().sendSuccess(() -> Component.literal(id + " uses its strength-based rank again."), true);
+                                return 1;
+                            }
+                            if (com.queenbee.kingdomguild.bounty.BountyService.rankIndex(rank) < 0) { c.getSource().sendFailure(Component.literal("Rank must be F, E, D, C, B, A or S.")); return 0; }
+                            GuildConfig.bounties.mobRanks.put(id.toString(), rank);
+                            GuildConfig.saveBounties();
+                            c.getSource().sendSuccess(() -> Component.literal(id + " is now a rank " + rank + " creature for hunts (pricing and allowed bounty ranks follow)."), true);
+                            return 1;
+                        }))));
         admin.then(Commands.literal("selftake").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
             com.queenbee.kingdomguild.bounty.BountyService.SELF_TAKE = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on");
             boolean on = com.queenbee.kingdomguild.bounty.BountyService.SELF_TAKE;

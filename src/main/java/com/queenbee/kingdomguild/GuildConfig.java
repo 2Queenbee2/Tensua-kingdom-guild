@@ -173,6 +173,10 @@ public final class GuildConfig {
         public int rankTolerance = 1;
         public double gatherMinShare = 0.5;
 
+        public String _mobRanksReadme = "Per-mob rank overrides for hunts, when the strength formula puts a mob in the wrong rank. Entity id -> rank (F to S); "
+                + "ids ending in * match by prefix. Set in game with /guildadmin mobrank <entity> <rank|clear>.";
+        public Map<String, String> mobRanks = new LinkedHashMap<>();
+
         public static class HuntTier {
             public String rank; public int maxStrength; public double minPerKill, fairPerKill;
             public HuntTier() {}
@@ -402,6 +406,10 @@ public final class GuildConfig {
             KingdomGuild.LOG.error("Could not read {} - using defaults", p, e);
         }
         return fallback;
+    }
+
+    public static void saveBounties() {
+        try { write(dir().resolve("bounties.json"), bounties); } catch (Exception e) { KingdomGuild.LOG.error("Could not save bounties.json", e); }
     }
 
     public static void saveGeneral() {

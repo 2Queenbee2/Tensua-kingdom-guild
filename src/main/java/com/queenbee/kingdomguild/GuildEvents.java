@@ -95,7 +95,9 @@ public final class GuildEvents {
         if (!(player instanceof ServerPlayer sp)) return;
         GuildData.Guild g = GuildData.get(sp.server).guild(gid);
         if (g == null) {
-            sp.sendSystemMessage(Component.literal("This guild no longer exists.").withStyle(ChatFormatting.GRAY));
+            // its guild was deleted: unlink it once so it goes back to being a normal NPC instead of repeating this forever
+            unlink(target);
+            sp.sendSystemMessage(Component.literal(target.getName().getString() + "'s guild no longer exists, so they've stopped working as a receptionist.").withStyle(ChatFormatting.GRAY));
             return;
         }
         openReception(sp, target, g);
