@@ -68,28 +68,70 @@ public final class KingdomsBridge {
         return 0;
     }
 
-    /** Coins in a kingdom's vault, in bronze (-1 if unknown). */
-    public static long vaultBronze(UUID kingdomId) {
+    private static final String[] COIN_FIELDS = {"bronze", "silver", "gold", "stellar"};
+    private static final String[] COIN_IDS = {"tensura:bronze_coin", "tensura:silver_coin", "tensura:gold_coin", "tensura:stellar_gold_coin"};
+
+    /** Coin counts in a kingdom's vault: bronze, silver, gold, stellar (null if unknown). */
+    public static long[] vaultCoins(UUID kingdomId) {
         Object v = vault(kingdomId);
-        if (v == null) return -1;
-        try { return (long) v.getClass().getMethod("getTotalBronzeValue").invoke(v); } catch (Throwable t) { return -1; }
+        if (v == null) return null;
+        try {
+            long[] out = new long[4];
+            for (int i = 0; i < 4; i++) { java.lang.reflect.Field f = v.getClass().getDeclaredField(COIN_FIELDS[i]); f.setAccessible(true); out[i] = f.getLong(v); }
+            return out;
+        } catch (Throwable t) { return null; }
     }
 
-    /** Takes coins from a kingdom's vault. */
-    public static boolean vaultTake(net.minecraft.server.MinecraftServer server, UUID kingdomId, long bronze) {
+    private static boolean setVaultCoins(net.minecraft.server.MinecraftServer server, UUID kingdomId, long[] coins) {
         Object v = vault(kingdomId);
-        if (v == null || bronze <= 0) return bronze <= 0;
+        if (v == null) return false;
         try {
-            boolean ok = (boolean) v.getClass().getMethod("deductBronzeValue", long.class).invoke(v, bronze);
+            for (int i = 0; i < 4; i++) { java.lang.reflect.Field f = v.getClass().getDeclaredField(COIN_FIELDS[i]); f.setAccessible(true); f.setLong(v, coins[i]); }
             try {
                 Object sd = Class.forName("com.kingdoms.data.KingdomSavedData").getMethod("get", net.minecraft.server.MinecraftServer.class).invoke(null, server);
                 sd.getClass().getMethod("markDirtyAndSave").invoke(sd);
             } catch (Throwable ignored) {}
-            return ok;
+            return true;
         } catch (Throwable t) {
-            KingdomGuild.LOG.warn("Couldn't take tax from kingdom {}: {}", kingdomId, t.toString());
+            KingdomGuild.LOG.warn("Couldn't update kingdom vault {}: {}", kingdomId, t.toString());
             return false;
         }
+    }
+
+    private static long coinValue(int i) { return GuildConfig.bounties.coinValues.getOrDefault(COIN_IDS[i], (long) Math.pow(100, i)); }
+
+    /** Value of a kingdom's vault in bronze, using the server's coin rates (-1 if unknown). */
+    public static long vaultBronze(UUID kingdomId) {
+        long[] c = vaultCoins(kingdomId);
+        if (c == null) return -1;
+        long v = 0;
+        for (int i = 0; i < 4; i++) v += c[i] * coinValue(i);
+        return v;
+    }
+
+    /** Takes this much (in bronze) from a kingdom's vault, making change in its coins. */
+    public static boolean vaultTake(net.minecraft.server.MinecraftServer server, UUID kingdomId, long bronze) {
+        if (bronze <= 0) return true;
+        long total = vaultBronze(kingdomId);
+        if (total < bronze) return false;
+        long rest = total - bronze;
+        long[] out = new long[4];
+        for (int i = 3; i >= 0; i--) { long cv = coinValue(i); out[i] = rest / cv; rest -= out[i] * cv; }
+        return setVaultCoins(server, kingdomId, out);
+    }
+
+    /** Empties a kingdom's vault and returns its coins as item stacks. */
+    public static java.util.List<net.minecraft.world.item.ItemStack> vaultEmpty(net.minecraft.server.MinecraftServer server, UUID kingdomId) {
+        java.util.List<net.minecraft.world.item.ItemStack> out = new java.util.ArrayList<>();
+        long[] c = vaultCoins(kingdomId);
+        if (c == null) return out;
+        for (int i = 0; i < 4; i++) {
+            net.minecraft.world.item.Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(COIN_IDS[i]));
+            long n = c[i];
+            while (n > 0) { int k = (int) Math.min(n, item.getDefaultMaxStackSize()); out.add(new net.minecraft.world.item.ItemStack(item, k)); n -= k; }
+        }
+        if (!setVaultCoins(server, kingdomId, new long[4])) out.clear();
+        return out;
     }
 
     private static Object vault(UUID kingdomId) {

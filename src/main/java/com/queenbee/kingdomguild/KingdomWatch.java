@@ -46,6 +46,15 @@ public final class KingdomWatch {
             }
             long left = since + limitMs() - now;
             if (left <= 0) {
+                // the vault isn't lost: its coins go to the King's /bounty chest first
+                java.util.List<net.minecraft.world.item.ItemStack> coins = k.leader() == null ? java.util.List.of() : KingdomsBridge.vaultEmpty(server, k.id());
+                for (net.minecraft.world.item.ItemStack st : coins)
+                    com.queenbee.kingdomguild.bounty.BountyChest.deliver(server, k.leader(), st.save(server.registryAccess()));
+                if (!coins.isEmpty()) {
+                    ServerPlayer king = server.getPlayerList().getPlayer(k.leader());
+                    if (king != null) king.sendSystemMessage(Component.literal("The coins in " + k.name() + "'s vault were moved to your /bounty chest.").withStyle(ChatFormatting.YELLOW));
+                    KingdomGuild.LOG.info("Moved {} vault coin stacks of {} to its King's bounty chest", coins.size(), k.name());
+                }
                 if (KingdomsBridge.disband(k.id())) {
                     data.soloKingdoms.remove(k.id());
                     data.setDirty();
