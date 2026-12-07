@@ -279,16 +279,10 @@ public final class GuildService {
         if (!p.getInventory().add(card)) p.drop(card, false);
     }
 
-    /** "Party: Wolves (leader, registered at Kings guild)" or "No party". */
+    /** The player's party name for the card, or "" when not in one. */
     static String partyText(ServerPlayer p) {
-        GuildData data = GuildData.get(p.server);
-        GuildData.Party party = data.partyOf(p.getUUID());
-        if (party == null) return "No party";
-        StringBuilder sb = new StringBuilder("Party: " + party.name + " (" + party.members.size() + "/" + GuildConfig.general.maxPartySize);
-        if (p.getUUID().equals(party.leader)) sb.append(", leader");
-        GuildData.Guild at = party.registered && party.guild != null ? data.guild(party.guild) : null;
-        sb.append(at != null ? ", registered at " + at.name : ", not registered").append(")");
-        return sb.toString();
+        GuildData.Party party = GuildData.get(p.server).partyOf(p.getUUID());
+        return party == null ? "" : party.name;
     }
 
     public static void updateCards(ServerPlayer p) {

@@ -94,13 +94,29 @@ public class GuildCardScreen extends Screen {
             text(g, l1, ax(L.quest.x), ay(L.quest.cy1), fitScale(l1, 1.3f * k(), L.quest.maxWidth * s), card.quest().isEmpty() ? INK_SOFT : INK, false, false);
             text(g, l2, ax(L.quest.x), ay(L.quest.cy2), fitScale(l2, 1f * k(), L.quest.maxWidth * s), INK_SOFT, false, false);
         }
-        // party
-        if (!card.party().isEmpty() && (L.party != null || L.quest != null)) {
-            int px = L.party != null ? L.party.x : L.quest.x;
-            int py = L.party != null ? L.party.cy : L.quest.cy2 + Math.round((L.quest.cy2 - L.quest.cy1) * 0.85f);
-            int pw = L.party != null && L.party.maxWidth > 0 ? L.party.maxWidth : L.quest.maxWidth;
-            float ps = L.party != null ? L.party.scale : 1f;
-            text(g, card.party(), ax(px), ay(py), fitScale(card.party(), ps * k(), pw * s), "No party".equals(card.party()) ? INK_SOFT : INK, false, false);
+        // party, in bold beside the rank
+        if (!card.party().isEmpty()) {
+            String label = "Party: " + card.party();
+            net.minecraft.network.chat.Component bold = net.minecraft.network.chat.Component.literal(label).withStyle(net.minecraft.ChatFormatting.BOLD);
+            int px, py; float maxW, sc;
+            if (L.party != null) {
+                px = ax(L.party.x); py = ay(L.party.cy);
+                maxW = (L.party.maxWidth > 0 ? L.party.maxWidth : 140) * s; sc = L.party.scale * k();
+            } else if (L.rank != null && L.rank.draw) {
+                float rs = (card.rank().length() > 2 ? 2.0f : L.rank.scale) * k();
+                px = ax(L.rank.x) + Math.round(font.width(card.rank()) * rs) + Math.round(8 * k());
+                py = ay(L.rank.cy);
+                maxW = L.bar != null ? ax(L.bar[2]) - px : 140 * s; sc = 1.5f * k();
+            } else { px = -1; py = 0; maxW = 0; sc = 0; }
+            if (px >= 0) {
+                int w = Math.max(1, font.width(bold));
+                float scale = Math.min(sc, maxW / w);
+                g.pose().pushPose();
+                g.pose().translate(px, py - 4 * scale, 0);
+                g.pose().scale(scale, scale, 1f);
+                g.drawString(font, bold, 0, 0, 0xFF5A1414, false);
+                g.pose().popPose();
+            }
         }
 
         g.drawCenteredString(font, "Press Esc to close", width / 2, top + h + 4, 0xFF9A9A9A);
