@@ -123,7 +123,7 @@ public final class GuildConfig {
                 + "Posters may pay more, but the guild's bonus is only worked out on the market price. rankTolerance: how many ranks the bounty may sit above or below the mob's rank. "
                 + "gatherMinShare: a gather bounty must pay at least this share of the items' market price.";
         public List<HuntTier> huntTiers = new ArrayList<>(List.of(
-                new HuntTier("F", 25, 1, 3), new HuntTier("E", 50, 3, 6), new HuntTier("D", 100, 5, 12),
+                new HuntTier("F", 30, 1, 3), new HuntTier("E", 50, 3, 6), new HuntTier("D", 100, 5, 12),
                 new HuntTier("C", 200, 15, 30), new HuntTier("B", 400, 40, 80), new HuntTier("A", 800, 100, 200),
                 new HuntTier("S", Integer.MAX_VALUE, 250, 600)));
         public int rankTolerance = 1;
