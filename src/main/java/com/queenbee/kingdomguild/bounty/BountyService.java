@@ -296,7 +296,7 @@ public final class BountyService {
         BountyData data = BountyData.get(p.server);
         if (data.onBoard(board.id).size() >= board.capacity()) { p.sendSystemMessage(red("This board is full.")); return; }
         // posting cycle: after postsPerCycle bounties, wait postCooldownHours (real time)
-        long until = data.postCooldown.getOrDefault(p.getUUID(), 0L);
+        long until = com.queenbee.kingdomguild.GuildService.bypass(p) ? 0 : data.postCooldown.getOrDefault(p.getUUID(), 0L);
         if (until > System.currentTimeMillis()) {
             p.sendSystemMessage(red("You've posted your " + GuildConfig.bounties.postsPerCycle + " bounties. You can post again in " + BountyData.Bounty.left(until - System.currentTimeMillis()) + "."));
             return;

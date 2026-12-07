@@ -135,6 +135,26 @@ public final class GuildCommands {
                     c.getSource().sendSuccess(() -> out, false);
                     return 1;
                 })));
+        admin.then(Commands.literal("bypass").executes(c -> {
+            ServerPlayer bp = c.getSource().getPlayerOrException();
+            boolean on = GuildService.BYPASS.add(bp.getUUID());
+            if (!on) GuildService.BYPASS.remove(bp.getUUID());
+            c.getSource().sendSuccess(() -> Component.literal(on
+                    ? "Admin bypass ON: you skip the join/transfer/leave timers, the bounty posting wait and the guild-count limit. Fees still apply. Resets on restart."
+                    : "Admin bypass OFF."), true);
+            return 1;
+        }));
+        admin.then(Commands.literal("resettimers").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
+            ServerPlayer rp = EntityArgument.getPlayer(c, "player");
+            GuildData gd = GuildData.get(rp.server);
+            GuildData.Member mm = gd.member(rp.getUUID());
+            mm.lastJoin = 0; mm.lastLeave = 0;
+            gd.setDirty();
+            com.queenbee.kingdomguild.bounty.BountyData bd = com.queenbee.kingdomguild.bounty.BountyData.get(rp.server);
+            bd.postCooldown.remove(rp.getUUID()); bd.postCount.remove(rp.getUUID()); bd.setDirty();
+            c.getSource().sendSuccess(() -> Component.literal("Cleared " + rp.getGameProfile().getName() + "'s join, transfer, leave and posting timers."), true);
+            return 1;
+        })));
         admin.then(Commands.literal("postreset").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
             ServerPlayer rp = EntityArgument.getPlayer(c, "player");
             com.queenbee.kingdomguild.bounty.BountyData bd = com.queenbee.kingdomguild.bounty.BountyData.get(rp.server);

@@ -329,7 +329,16 @@ public final class GuildService {
     }
 
     /** Why the player can't join/transfer into g right now (null = they can), and how long is left. */
+    /** Admins with /guildadmin bypass on skip join/transfer/leave timers, the posting wait and the guild-count limits. Resets on restart. */
+    public static final java.util.Set<UUID> BYPASS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    public static boolean bypass(ServerPlayer p) { return BYPASS.contains(p.getUUID()); }
+
     public static String joinBlock(ServerPlayer p, GuildData.Guild g, long[] waitOut) {
+        if (bypass(p)) {
+            for (GuildData.Guild o : transferFrom(p, g))
+                if (p.getUUID().equals(o.master)) return "You lead " + o.name + ". Hand it over with /guild transfer before moving to another guild.";
+            return null;
+        }
         GuildData.Member m = GuildData.get(p.server).member(p.getUUID());
         long now = System.currentTimeMillis();
         java.util.List<GuildData.Guild> from = transferFrom(p, g);
@@ -465,8 +474,15 @@ public final class GuildService {
             p.sendSystemMessage(Component.literal("You already lead " + GuildConfig.general.maxGuildsLedPerPlayer + " guild(s).").withStyle(ChatFormatting.RED));
             return null;
         }
-        if (!perm && data.guildsOf(p.getUUID()).size() >= GuildConfig.general.maxGuildsPerPlayer) {
+        // one guild at a time: founding a guild means leaving the one you're in (unless you lead it)
+        java.util.List<GuildData.Guild> current = new java.util.ArrayList<>(data.guildsOf(p.getUUID()));
+        boolean oneGuild = GuildConfig.general.maxGuildsPerPlayer <= 1;
+        if (!perm && !bypass(p) && !oneGuild && current.size() >= GuildConfig.general.maxGuildsPerPlayer) {
             p.sendSystemMessage(Component.literal("You're in too many guilds to found another. Leave one first.").withStyle(ChatFormatting.RED));
+            return null;
+        }
+        if (oneGuild) for (GuildData.Guild o : current) if (p.getUUID().equals(o.master)) {
+            p.sendSystemMessage(Component.literal("You already lead " + o.name + ". Hand it over with /guild transfer first.").withStyle(ChatFormatting.RED));
             return null;
         }
         String name = cleanName(rawName);
@@ -485,7 +501,12 @@ public final class GuildService {
         g.founderName = p.getGameProfile().getName();
         g.kingdom = k.map(KingdomsBridge.KingdomInfo::id).orElse(null);
         g.created = System.currentTimeMillis();
+        if (oneGuild) for (GuildData.Guild o : current) {
+            o.members.remove(p.getUUID());
+            p.sendSystemMessage(Component.literal("You relinquished your membership of " + o.name + " to found your own guild.").withStyle(ChatFormatting.GRAY));
+        }
         g.members.add(p.getUUID());
+        data.member(p.getUUID()).mainGuild = g.id;
         data.guilds.put(g.id, g);
 
         boolean first = !m.registered;

@@ -55,11 +55,11 @@ public class ReceptionScreen extends Screen {
                 TrialScreen.lastGuild = d.guildId();
                 minecraft.setScreen(new JoinScreen(d));
             }).size(COL, 20).build();
+            join.active = d.members() < d.maxMembers();
             if (!d.joinBlock().isEmpty()) {
                 join.active = false;
                 join.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(d.joinBlock())));
             }
-            join.active = d.members() < d.maxMembers();
             leftCol.add(join);
         } else if (!d.isMain()) leftCol.add(btn("Make main guild", ReceptionActionPayload.SET_MAIN));
         if (d.licensed()) {
