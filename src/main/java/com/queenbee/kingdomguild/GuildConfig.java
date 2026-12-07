@@ -297,7 +297,7 @@ public final class GuildConfig {
             l.add(new Price(java.util.List.of("tensura:orichalcum_ingot"), 7500.0, ""));
             l.add(new Price(java.util.List.of("tensura:adamantite_ingot"), 15000.0, ""));
             l.add(new Price(java.util.List.of("tensura:unicorn_horn"), 1750.0, ""));
-            l.add(new Price(java.util.List.of("minecraft:heavy_core", "tensura:darkness_core"), 400.0, ""));
+            l.add(new Price(java.util.List.of("minecraft:heavy_core", "mysticism:darkness_core"), 400.0, ""));
             l.add(new Price(java.util.List.of("tensura:blade_tiger_tail"), 10000.0, ""));
             l.add(new Price(java.util.List.of("tensura:daemon_core", "tensura:warp_core"), 35000.0, ""));
             l.add(new Price(java.util.List.of(), 0, "Food & farming"));
