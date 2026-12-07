@@ -279,7 +279,8 @@ public final class GuildService {
         String quest = q == null ? "" : q.title() + "  (rank " + q.rank + ")";
         String progress = q == null ? "" : (q.state == com.queenbee.kingdomguild.bounty.BountyData.State.COMPLETE
                 ? "Completed - return the paper to a receptionist"
-                : "Progress: " + Math.min(q.progress, q.amount) + " / " + q.amount + "   Reward: " + q.rewardText);
+                : "Progress: " + Math.min(q.progress, q.amount) + " / " + q.amount + "   Reward: " + q.rewardText)
+                + (q.dueAt > 0 ? "   Time left: " + com.queenbee.kingdomguild.bounty.BountyData.Bounty.left(q.dueAt - System.currentTimeMillis()) : "");
         PacketDistributor.sendToPlayer(p, new OpenCardPayload(p.getGameProfile().getName(), kingdom, guild == null ? "No guild" : guild,
                 r.id, color == null ? 0xFFFFFF : color, m.exp, nextExp(m), nextRankId(m), quest, progress));
     }

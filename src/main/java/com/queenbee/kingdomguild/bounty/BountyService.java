@@ -296,11 +296,14 @@ public final class BountyService {
         b.poster = p.getUUID();
         b.posterName = p.getGameProfile().getName();
         b.created = System.currentTimeMillis();
+        long life = GuildConfig.bounties.boardMs(b.rank);
+        b.expiresAt = life > 0 ? b.created + life : 0;
         data.bounties.put(b.id, b);
         data.setDirty();
         BoardVisuals.markDirty(board.id);
         paper.shrink(1);
-        p.sendSystemMessage(green("Bounty pinned to " + g.name + "'s board: " + b.title() + "."));
+        p.sendSystemMessage(green("Bounty pinned to " + g.name + "'s board: " + b.title() + "."
+                + (b.expiresAt > 0 ? " It stays up for " + BountyData.Bounty.left(b.expiresAt - b.created) + "." : "")));
         KingdomGuild.LOG.info("{} posted bounty \"{}\" ({}) to {}", b.posterName, b.title(), b.rank, g.name);
     }
 
@@ -310,7 +313,8 @@ public final class BountyService {
         List<OpenBoardPayload.Entry> entries = new ArrayList<>();
         for (BountyData.Bounty b : data.onBoard(board.id)) {
             entries.add(new OpenBoardPayload.Entry(b.id.toString(), b.type.name(), b.targetKey.isEmpty() ? b.targetName : b.targetKey + "|" + b.targetName,
-                    b.amount, b.rank, b.rewardText, b.posterName, p.getUUID().equals(b.poster) && !SELF_TAKE));
+                    b.amount, b.rank, b.rewardText, b.posterName, p.getUUID().equals(b.poster) && !SELF_TAKE,
+                    b.expiresAt > 0 ? Math.max(1, b.expiresAt - System.currentTimeMillis()) : 0));
         }
         GuildData.Party party = GuildData.get(p.server).partyOf(p.getUUID());
         PacketDistributor.sendToPlayer(p, new OpenBoardPayload(board.id.toString(), g == null ? "Bounty Board" : g.name, board.capacity(),
@@ -349,10 +353,12 @@ public final class BountyService {
         b.slot = -1;
         b.holder = p.getUUID();
         b.holderName = p.getGameProfile().getName();
+        long hunt = GuildConfig.bounties.huntMs(b.rank);
+        b.dueAt = hunt > 0 ? System.currentTimeMillis() + hunt : 0;
         data.setDirty();
         ItemStack paper = BountyPaperItem.paperFor(b, g == null ? "" : g.name);
         if (!p.getInventory().add(paper)) p.drop(paper, false);
-        p.sendSystemMessage(green("You took the bounty" + (party != null ? " for party " + party.name : " solo") + ". Hand the paper to a receptionist of " + (g == null ? "the guild" : g.name) + " to accept it."));
+        p.sendSystemMessage(green("You took the bounty" + (party != null ? " for party " + party.name : " solo") + ". Hand the paper to a receptionist of " + (g == null ? "the guild" : g.name) + " to accept it." + (b.dueAt > 0 ? " You have " + BountyData.Bounty.left(b.dueAt - System.currentTimeMillis()) + " to finish it." : "")));
     }
 
     public static void withdraw(ServerPlayer p, UUID boardId, UUID bountyId) {
@@ -378,7 +384,7 @@ public final class BountyService {
             if (!BountyPaperItem.isPaper(s) || !state.equals(BountyPaperItem.state(s))) continue;
             UUID id = BountyPaperItem.bountyId(s);
             BountyData.Bounty b = id == null ? null : data.bounties.get(id);
-            if (b != null && b.guild.equals(guild)) return s;
+            if (b != null && b.guild.equals(guild) && b.state != BountyData.State.OPEN && p.getUUID().equals(b.holder)) return s;
         }
         return ItemStack.EMPTY;
     }
@@ -474,7 +480,11 @@ public final class BountyService {
                 b.slot = -1;
                 b.holder = null;
                 b.holderName = "";
+                b.party = null;
                 b.progress = 0;
+                b.dueAt = 0;
+                long life = GuildConfig.bounties.boardMs(b.rank);
+                b.expiresAt = life > 0 ? System.currentTimeMillis() + life : 0;
                 data.setDirty();
                 BoardVisuals.markDirty(board.id);
                 p.sendSystemMessage(Component.literal("You gave up the bounty. It's back on " + g.name + "'s board.").withStyle(ChatFormatting.YELLOW));
@@ -592,9 +602,17 @@ public final class BountyService {
             UUID id = BountyPaperItem.bountyId(s);
             if (id == null) continue;
             BountyData.Bounty b = data.bounties.get(id);
+            String st = BountyPaperItem.state(s);
+            boolean issued = BountyPaperItem.TAKEN.equals(st) || BountyPaperItem.ACTIVE.equals(st) || BountyPaperItem.COMPLETE.equals(st);
+            if (issued && (b == null || b.state == BountyData.State.OPEN || !p.getUUID().equals(b.holder))) {
+                // the bounty ran out of time (or was otherwise taken back): its paper crumbles
+                p.sendSystemMessage(Component.literal("Your bounty paper \"" + BountyPaperItem.titleOf(s) + "\" ran out of time and crumbled.").withStyle(ChatFormatting.RED));
+                s.setCount(0);
+                continue;
+            }
             if (b == null) continue;
             CompoundTag d = BountyPaperItem.data(s);
-            if (d.getInt("progress") != b.progress || !d.getString("state").equals(b.state.name())) {
+            if (d.getInt("progress") != b.progress || !d.getString("state").equals(b.state.name()) || d.getLong("dueAt") != b.dueAt) {
                 GuildData.Guild g = gd.guild(b.guild);
                 BountyPaperItem.writeFrom(s, b, g == null ? "" : g.name);
             }
@@ -652,6 +670,57 @@ public final class BountyService {
         for (int i = 0; i < b.rewards.size(); i++) deliver(server, b.poster, b.rewards.getCompound(i), "a refund, because " + why);
         data.bounties.remove(b.id);
         data.setDirty();
+    }
+
+    // ---------- time limits ----------
+
+    /** Runs every few seconds: expires old board bounties and returns overdue ones to the board. */
+    public static void expire(MinecraftServer server) {
+        BountyData data = BountyData.get(server);
+        long now = System.currentTimeMillis();
+        for (BountyData.Bounty b : List.copyOf(data.bounties.values())) {
+            if (b.state == BountyData.State.OPEN) {
+                if (b.expiresAt == 0 && b.board != null) {   // posted before time limits existed: start its clock now
+                    long life = GuildConfig.bounties.boardMs(b.rank);
+                    if (life > 0) { b.expiresAt = now + life; data.setDirty(); }
+                } else if (b.expiresAt > 0 && now > b.expiresAt) {
+                    if (b.board != null) BoardVisuals.markDirty(b.board);
+                    refundToPoster(server, b, "your bounty \"" + b.title() + "\" expired without being taken");
+                    KingdomGuild.LOG.info("Bounty \"{}\" by {} expired on the board", b.title(), b.posterName);
+                }
+                continue;
+            }
+            if (b.dueAt == 0) {   // taken before time limits existed
+                long hunt = GuildConfig.bounties.huntMs(b.rank);
+                if (hunt > 0) { b.dueAt = now + hunt; data.setDirty(); }
+                continue;
+            }
+            if (now <= b.dueAt) continue;
+            UUID holder = b.holder;
+            String who = b.holderName;
+            // back on a board of its guild with a fresh board timer, or back to the poster if there's no room
+            BountyData.Board free = null;
+            for (BountyData.Board board : data.boardsOf(b.guild)) if (data.onBoard(board.id).size() < board.capacity()) { free = board; break; }
+            if (free != null) {
+                b.state = BountyData.State.OPEN;
+                b.board = free.id;
+                b.slot = -1;
+                b.holder = null;
+                b.holderName = "";
+                b.party = null;
+                b.progress = 0;
+                b.dueAt = 0;
+                long life = GuildConfig.bounties.boardMs(b.rank);
+                b.expiresAt = life > 0 ? now + life : 0;
+                data.setDirty();
+                BoardVisuals.markDirty(free.id);
+            } else {
+                refundToPoster(server, b, "\"" + b.title() + "\" wasn't finished in time and the guild's boards are full");
+            }
+            KingdomGuild.LOG.info("Bounty \"{}\" held by {} ran out of time", b.title(), who);
+            ServerPlayer hp = holder == null ? null : server.getPlayerList().getPlayer(holder);
+            if (hp != null) syncPapers(hp);   // removes the paper right away
+        }
     }
 
     private BountyService() {}

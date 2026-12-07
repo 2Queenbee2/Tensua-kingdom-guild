@@ -75,6 +75,7 @@ public class BountyPaperItem extends Item {
         d.putString("posterName", b.posterName);
         d.putString("holderName", b.holderName);
         d.putInt("progress", b.progress);
+        d.putLong("dueAt", b.dueAt);
         setData(s, d);
     }
 
@@ -192,6 +193,12 @@ public class BountyPaperItem extends Item {
             case ACTIVE -> tip.add(Component.literal("Progress: " + Math.min(d.getInt("progress"), d.getInt("amount")) + " / " + d.getInt("amount")).withStyle(ChatFormatting.YELLOW));
             case COMPLETE -> tip.add(Component.literal("COMPLETED - return to a receptionist").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
             default -> {}
+        }
+        long due = d.getLong("dueAt");
+        if (due > 0 && (TAKEN.equals(st) || ACTIVE.equals(st) || COMPLETE.equals(st))) {
+            long left = due - System.currentTimeMillis();
+            tip.add(Component.literal("Time left: " + com.queenbee.kingdomguild.bounty.BountyData.Bounty.left(left))
+                    .withStyle(left < 3_600_000L ? ChatFormatting.RED : ChatFormatting.GRAY));
         }
     }
 

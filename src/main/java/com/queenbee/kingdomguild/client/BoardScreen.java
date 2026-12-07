@@ -90,10 +90,12 @@ public class BoardScreen extends Screen {
             g.drawCenteredString(font, e.rank(), x + 19, ry + 10, 0xFFFFFFFF);
             String title = ("HUNT".equals(e.type()) ? "Hunt " : "Gather ") + e.amount() + "x " + name(e.target());
             g.drawString(font, fit(title, W - 140), x + 34, ry + 5, 0xFF3C2414, false);
-            g.drawString(font, fit("Reward: " + e.reward(), W - 140), x + 34, ry + 16, 0xFF7A5A3C, false);
+            g.drawString(font, fit("Reward: " + e.reward() + (e.msLeft() > 0 ? "  \u2022  " + com.queenbee.kingdomguild.bounty.BountyData.Bounty.left(e.msLeft()) + " left" : ""), W - 140), x + 34, ry + 16, 0xFF7A5A3C, false);
             if (mouseX >= x + 6 && mouseX < x + W - 102 && mouseY >= ry && mouseY < ry + ROW) {
-                g.renderTooltip(font, List.of(Component.literal(title), Component.literal("Rank " + e.rank()),
-                        Component.literal("Reward: " + e.reward()), Component.literal("Posted by " + e.poster())), java.util.Optional.empty(), mouseX, mouseY);
+                List<Component> tip = new java.util.ArrayList<>(List.of(Component.literal(title), Component.literal("Rank " + e.rank()),
+                        Component.literal("Reward: " + e.reward()), Component.literal("Posted by " + e.poster())));
+                if (e.msLeft() > 0) tip.add(Component.literal("Expires in " + com.queenbee.kingdomguild.bounty.BountyData.Bounty.left(e.msLeft())));
+                g.renderTooltip(font, tip, java.util.Optional.empty(), mouseX, mouseY);
             }
         }
     }

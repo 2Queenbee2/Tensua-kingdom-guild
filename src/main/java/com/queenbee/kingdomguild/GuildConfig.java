@@ -113,11 +113,22 @@ public final class GuildConfig {
         public int maxAmount = 256;
         public int boardHeight = 2;
         public int boardSectionWidth = 3;
+        public String _timeReadme = "boardHours: how long a bounty stays on the board before it expires and the reward goes back to the poster's /bounty chest. "
+                + "huntHours: once someone takes a bounty, how long they have to accept, finish and hand it in; if they run out it goes back on the board. 0 = no limit.";
+        public java.util.Map<String, Integer> boardHours = new java.util.LinkedHashMap<>();
+        public java.util.Map<String, Integer> huntHours = new java.util.LinkedHashMap<>();
 
         Bounties() {
             rankExp.put("F", 10); rankExp.put("E", 20); rankExp.put("D", 40); rankExp.put("C", 80);
             rankExp.put("B", 150); rankExp.put("A", 300); rankExp.put("S", 600);
+            boardHours.put("F", 72); boardHours.put("E", 96); boardHours.put("D", 120); boardHours.put("C", 168);
+            boardHours.put("B", 240); boardHours.put("A", 288); boardHours.put("S", 336);
+            huntHours.put("F", 24); huntHours.put("E", 24); huntHours.put("D", 48); huntHours.put("C", 48);
+            huntHours.put("B", 72); huntHours.put("A", 96); huntHours.put("S", 120);
         }
+
+        public long boardMs(String rank) { return boardHours.getOrDefault(rank, 0) * 3_600_000L; }
+        public long huntMs(String rank) { return huntHours.getOrDefault(rank, 0) * 3_600_000L; }
     }
 
     public static class Trial {

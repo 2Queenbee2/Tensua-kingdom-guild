@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public record OpenBoardPayload(String boardId, String guild, int capacity, boolean canPartyTake, List<Entry> entries) implements CustomPacketPayload {
-    public record Entry(String id, String type, String target, int amount, String rank, String reward, String poster, boolean mine) {}
+    public record Entry(String id, String type, String target, int amount, String rank, String reward, String poster, boolean mine, long msLeft) {}
 
     public static final Type<OpenBoardPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(KingdomGuild.MODID, "open_board"));
 
@@ -31,6 +31,7 @@ public record OpenBoardPayload(String boardId, String guild, int capacity, boole
                     ByteBufCodecs.STRING_UTF8.encode(buf, en.reward());
                     ByteBufCodecs.STRING_UTF8.encode(buf, en.poster());
                     ByteBufCodecs.BOOL.encode(buf, en.mine());
+                    ByteBufCodecs.VAR_LONG.encode(buf, en.msLeft());
                 }
             },
             buf -> {
@@ -44,7 +45,7 @@ public record OpenBoardPayload(String boardId, String guild, int capacity, boole
                     list.add(new Entry(ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
                             ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
                             ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
-                            ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.BOOL.decode(buf)));
+                            ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf)));
                 }
                 return new OpenBoardPayload(id, guild, cap, party, list);
             });

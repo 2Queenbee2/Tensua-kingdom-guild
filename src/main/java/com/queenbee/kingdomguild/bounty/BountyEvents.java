@@ -142,10 +142,11 @@ public final class BountyEvents {
     @SubscribeEvent
     public static void onTick(ServerTickEvent.Post e) {
         if (tick % 20 == 0) { BoardVisuals.tick(e.getServer()); com.queenbee.kingdomguild.TrialService.tick(e.getServer()); }
+        if (tick % 200 == 0) BountyService.expire(e.getServer());
         if (++tick % 40 != 0) return;
         for (ServerPlayer p : e.getServer().getPlayerList().getPlayers()) {
             if (!BountyData.get(e.getServer()).heldBy(p.getUUID()).isEmpty()) BountyService.updateGather(p);
-            else BountyService.syncPapers(p);
+            BountyService.syncPapers(p);
         }
     }
 

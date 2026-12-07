@@ -88,6 +88,17 @@ public class BountyData extends SavedData {
         public int progress;
         public int slot = -1;           // which wall block of the board its paper hangs on
         public long created;
+        public long expiresAt;          // board deadline (epoch ms), 0 = none
+        public long dueAt;              // deadline to finish once taken (epoch ms), 0 = none
+
+        /** "2d 4h", "3h 12m", "45m" */
+        public static String left(long ms) {
+            if (ms <= 0) return "moments";
+            long m = ms / 60_000, h = m / 60, d = h / 24;
+            if (d > 0) return d + "d " + (h % 24) + "h";
+            if (h > 0) return h + "h " + (m % 60) + "m";
+            return Math.max(1, m) + "m";
+        }
 
         public String title() {
             return (type == Type.HUNT ? "Hunt " : "Gather ") + amount + "x " + targetName;
@@ -115,6 +126,8 @@ public class BountyData extends SavedData {
             t.putInt("progress", progress);
             t.putInt("slot", slot);
             t.putLong("created", created);
+            t.putLong("expiresAt", expiresAt);
+            t.putLong("dueAt", dueAt);
             return t;
         }
 
@@ -138,6 +151,8 @@ public class BountyData extends SavedData {
             if (t.hasUUID("party")) b.party = t.getUUID("party");
             b.holderName = t.getString("holderName");
             b.progress = t.getInt("progress");
+            b.expiresAt = t.getLong("expiresAt");
+            b.dueAt = t.getLong("dueAt");
             b.slot = t.contains("slot") ? t.getInt("slot") : -1;
             b.created = t.getLong("created");
             return b;
