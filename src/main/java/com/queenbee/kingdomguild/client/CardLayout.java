@@ -26,6 +26,7 @@ public class CardLayout {
     public int[] bar;
     public String barColor;           // optional "#RRGGBB"; otherwise the rank colour
     public Quest quest;
+    public Text party;                // optional; defaults to a third line in the quest panel
 
     public static class Text { public int x, cx, cy, maxWidth; public float scale = 1f; }
     public static class Rank { public boolean draw = true; public int x, cy; public float scale = 2.4f; }

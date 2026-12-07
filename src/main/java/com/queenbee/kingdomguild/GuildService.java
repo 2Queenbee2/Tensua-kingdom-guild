@@ -279,6 +279,18 @@ public final class GuildService {
         if (!p.getInventory().add(card)) p.drop(card, false);
     }
 
+    /** "Party: Wolves (leader, registered at Kings guild)" or "No party". */
+    static String partyText(ServerPlayer p) {
+        GuildData data = GuildData.get(p.server);
+        GuildData.Party party = data.partyOf(p.getUUID());
+        if (party == null) return "No party";
+        StringBuilder sb = new StringBuilder("Party: " + party.name + " (" + party.members.size() + "/" + GuildConfig.general.maxPartySize);
+        if (p.getUUID().equals(party.leader)) sb.append(", leader");
+        GuildData.Guild at = party.registered && party.guild != null ? data.guild(party.guild) : null;
+        sb.append(at != null ? ", registered at " + at.name : ", not registered").append(")");
+        return sb.toString();
+    }
+
     public static void updateCards(ServerPlayer p) {
         GuildData.Member m = GuildData.get(p.server).peek(p.getUUID());
         if (m == null) return;
@@ -309,7 +321,7 @@ public final class GuildService {
                 : "Progress: " + Math.min(q.progress, q.amount) + " / " + q.amount + "   Reward: " + q.rewardText)
                 + (q.dueAt > 0 ? "   Time left: " + com.queenbee.kingdomguild.bounty.BountyData.Bounty.left(q.dueAt - System.currentTimeMillis()) : "");
         PacketDistributor.sendToPlayer(p, new OpenCardPayload(p.getGameProfile().getName(), kingdom, guild == null ? "No guild" : guild,
-                r.id, color == null ? 0xFFFFFF : color, m.exp, nextExp(m), nextRankId(m), quest, progress));
+                r.id, color == null ? 0xFFFFFF : color, m.exp, nextExp(m), nextRankId(m), quest, progress, partyText(p)));
     }
 
     // ---------- membership ----------

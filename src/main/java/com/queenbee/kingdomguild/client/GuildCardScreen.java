@@ -94,6 +94,14 @@ public class GuildCardScreen extends Screen {
             text(g, l1, ax(L.quest.x), ay(L.quest.cy1), fitScale(l1, 1.3f * k(), L.quest.maxWidth * s), card.quest().isEmpty() ? INK_SOFT : INK, false, false);
             text(g, l2, ax(L.quest.x), ay(L.quest.cy2), fitScale(l2, 1f * k(), L.quest.maxWidth * s), INK_SOFT, false, false);
         }
+        // party
+        if (!card.party().isEmpty() && (L.party != null || L.quest != null)) {
+            int px = L.party != null ? L.party.x : L.quest.x;
+            int py = L.party != null ? L.party.cy : L.quest.cy2 + Math.round((L.quest.cy2 - L.quest.cy1) * 0.85f);
+            int pw = L.party != null && L.party.maxWidth > 0 ? L.party.maxWidth : L.quest.maxWidth;
+            float ps = L.party != null ? L.party.scale : 1f;
+            text(g, card.party(), ax(px), ay(py), fitScale(card.party(), ps * k(), pw * s), "No party".equals(card.party()) ? INK_SOFT : INK, false, false);
+        }
 
         g.drawCenteredString(font, "Press Esc to close", width / 2, top + h + 4, 0xFF9A9A9A);
     }
