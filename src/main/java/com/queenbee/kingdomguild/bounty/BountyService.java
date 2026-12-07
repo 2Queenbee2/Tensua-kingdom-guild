@@ -38,6 +38,9 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class BountyService {
+    /** Testing switch (/guildadmin selftake): lets posters take their own bounties. Off again after a restart. */
+    public static boolean SELF_TAKE = false;
+
     public static final List<String> POST_RANKS = List.of("F", "E", "D", "C", "B", "A", "S");
 
     private static Component red(String s) { return Component.literal(s).withStyle(ChatFormatting.RED); }
@@ -307,7 +310,7 @@ public final class BountyService {
         List<OpenBoardPayload.Entry> entries = new ArrayList<>();
         for (BountyData.Bounty b : data.onBoard(board.id)) {
             entries.add(new OpenBoardPayload.Entry(b.id.toString(), b.type.name(), b.targetKey.isEmpty() ? b.targetName : b.targetKey + "|" + b.targetName,
-                    b.amount, b.rank, b.rewardText, b.posterName, p.getUUID().equals(b.poster)));
+                    b.amount, b.rank, b.rewardText, b.posterName, p.getUUID().equals(b.poster) && !SELF_TAKE));
         }
         GuildData.Party party = GuildData.get(p.server).partyOf(p.getUUID());
         PacketDistributor.sendToPlayer(p, new OpenBoardPayload(board.id.toString(), g == null ? "Bounty Board" : g.name, board.capacity(),
@@ -331,7 +334,7 @@ public final class BountyService {
         BountyData.Bounty b = data.bounties.get(bountyId);
         if (b == null || b.state != BountyData.State.OPEN || !boardId.equals(b.board)) { p.sendSystemMessage(red("That bounty is no longer on the board.")); return; }
         if (!GuildService.isMember(p.getUUID(), p.server)) { p.sendSystemMessage(red("You need a guild license to take bounties.")); return; }
-        if (p.getUUID().equals(b.poster)) { p.sendSystemMessage(red("You can't take your own bounty. Withdraw it instead.")); return; }
+        if (p.getUUID().equals(b.poster) && !SELF_TAKE) { p.sendSystemMessage(red("You can't take your own bounty. Withdraw it instead.")); return; }
         GuildData.Guild g = GuildData.get(p.server).guild(b.guild);
         GuildData.Party party = null;
         if (asParty) {

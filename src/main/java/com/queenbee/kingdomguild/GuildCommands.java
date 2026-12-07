@@ -135,6 +135,14 @@ public final class GuildCommands {
                     c.getSource().sendSuccess(() -> out, false);
                     return 1;
                 })));
+        admin.then(Commands.literal("selftake").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
+            com.queenbee.kingdomguild.bounty.BountyService.SELF_TAKE = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on");
+            boolean on = com.queenbee.kingdomguild.bounty.BountyService.SELF_TAKE;
+            c.getSource().sendSuccess(() -> Component.literal(on
+                    ? "Testing: posters can now take their own bounties (Withdraw is hidden on your own until you turn this off). Resets on restart."
+                    : "Posters can no longer take their own bounties."), true);
+            return 1;
+        })));
         admin.then(Commands.literal("fightprofile").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
             ServerPlayer p = EntityArgument.getPlayer(c, "player");
             GuildData.Member fm = GuildData.get(p.server).member(p.getUUID());
