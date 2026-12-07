@@ -43,6 +43,44 @@ public final class KingdomsBridge {
 
     public static boolean available() { return init(); }
 
+    public record Summary(UUID id, String name, UUID leader, int members) {}
+
+    /** Every kingdom on the server. */
+    public static java.util.List<Summary> all() {
+        java.util.List<Summary> out = new java.util.ArrayList<>();
+        if (!init()) return out;
+        try {
+            Object m = getInstance.invoke(null);
+            java.util.List<?> ks = (java.util.List<?>) m.getClass().getMethod("getAllKingdoms").invoke(m);
+            for (Object k : ks) {
+                java.util.List<?> mem = (java.util.List<?>) k.getClass().getMethod("getMembers").invoke(k);
+                out.add(new Summary((UUID) getKingdomId.invoke(k), (String) getName.invoke(k), (UUID) getLeaderId.invoke(k), mem == null ? 0 : mem.size()));
+            }
+        } catch (Throwable t) {
+            KingdomGuild.LOG.warn("Couldn't list kingdoms: {}", t.toString());
+        }
+        return out;
+    }
+
+    /** Members of the kingdom this player is in (0 if none). */
+    public static int membersOf(UUID kingdomId) {
+        for (Summary s : all()) if (s.id().equals(kingdomId)) return s.members();
+        return 0;
+    }
+
+    /** Disbands a kingdom through Tensura Kingdoms' own disband. */
+    public static boolean disband(UUID kingdomId) {
+        if (!init()) return false;
+        try {
+            Object m = getInstance.invoke(null);
+            m.getClass().getMethod("disbandKingdom", UUID.class).invoke(m, kingdomId);
+            return true;
+        } catch (Throwable t) {
+            KingdomGuild.LOG.error("Couldn't disband kingdom {}", kingdomId, t);
+            return false;
+        }
+    }
+
     public static Optional<KingdomInfo> of(UUID player) {
         if (!init()) return Optional.empty();
         try {

@@ -38,6 +38,11 @@ public final class GuildConfig {
         public Fee transferFee = new Fee("tensura:bronze_coin", 50);     // "asset transfer fee" when moving from one guild to another (on top of joinFee)
         public int transferLockHours = 24;       // after joining or transferring, how long before they may transfer again
         public int rejoinWaitHours = 24;         // after leaving a guild, how long before they may join any guild
+        public int soloKingdomHours = 24;        // a kingdom down to just its King must gain a member within this many hours or it disbands (0 = off)
+        public List<String> soloKingdomExempt = new ArrayList<>();   // kingdom names never auto-disbanded (staff kingdoms)
+        public int activeDays = 14;              // players seen within this many days count as active
+        public String _foundReadme = "To found a guild the founder's kingdom needs members: 2 under 20 active players, 3 from 20, 5 from 40 (foundMembersSteps: activePlayers=members).";
+        public java.util.Map<String, Integer> foundMembersSteps = new java.util.LinkedHashMap<>(java.util.Map.of("0", 2, "20", 3, "40", 5));
         public int maxGuildsLedPerPlayer = 1;
         public int maxPartySize = 5;
         public boolean trialRanksRequireGodMode = true;            // SS / SSS only for players with OWASkillLock God Mode

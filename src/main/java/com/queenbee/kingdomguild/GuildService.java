@@ -453,6 +453,28 @@ public final class GuildService {
         GuildData.Member m = data.member(p.getUUID());
         Optional<KingdomsBridge.KingdomInfo> k = KingdomsBridge.of(p.getUUID());
         boolean perm = GuildPermissions.has(p, GuildPermissions.CREATE);
+        // founding counts as joining: same 24-hour locks, and the kingdom needs enough members
+        if (!bypass(p)) {
+            GuildData.Member fm = data.member(p.getUUID());
+            long now = System.currentTimeMillis();
+            long lockUntil = fm.lastJoin + GuildConfig.general.transferLockHours * 3_600_000L;
+            if (fm.lastJoin > 0 && lockUntil > now) {
+                p.sendSystemMessage(Component.literal("You joined a guild recently. You can found one in " + com.queenbee.kingdomguild.bounty.BountyData.Bounty.left(lockUntil - now) + ".").withStyle(ChatFormatting.RED));
+                return null;
+            }
+            long leaveUntil = fm.lastLeave + GuildConfig.general.rejoinWaitHours * 3_600_000L;
+            if (fm.lastLeave > 0 && leaveUntil > now) {
+                p.sendSystemMessage(Component.literal("You left a guild recently. You can found one in " + com.queenbee.kingdomguild.bounty.BountyData.Bounty.left(leaveUntil - now) + ".").withStyle(ChatFormatting.RED));
+                return null;
+            }
+            if (k.isPresent() && !perm) {
+                int need = KingdomWatch.membersToFound(p.server), have = KingdomsBridge.membersOf(k.get().id());
+                if (have < need) {
+                    p.sendSystemMessage(Component.literal(k.get().name() + " needs at least " + need + " members to found a guild (it has " + have + "). Recruit more first.").withStyle(ChatFormatting.RED));
+                    return null;
+                }
+            }
+        }
         if (KingdomsBridge.available()) {
             // guilds belong to kingdoms: the founder must be in one, whatever their permissions
             if (k.isEmpty()) {
@@ -507,6 +529,7 @@ public final class GuildService {
         }
         g.members.add(p.getUUID());
         data.member(p.getUUID()).mainGuild = g.id;
+        data.member(p.getUUID()).lastJoin = System.currentTimeMillis();
         data.guilds.put(g.id, g);
 
         boolean first = !m.registered;

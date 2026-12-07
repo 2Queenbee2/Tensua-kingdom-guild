@@ -38,10 +38,10 @@ public class JoinScreen extends Screen {
     private boolean transfer() { return !d.currentGuild().isEmpty(); }
     private String cost() { return transfer() ? d.transferCost() : d.regFee(); }
     private boolean free() { return "Free".equalsIgnoreCase(cost()); }
-    private int panelH() { return step == 0 ? (transfer() ? 170 : 150) : (transfer() ? 244 : 214); }
+    private int panelH() { return step == 0 ? (transfer() ? 170 : 150) : (transfer() ? 268 : 238); }
     private int top() { return height / 2 - panelH() / 2; }
     private int padX() { return width / 2 - PAD_W / 2; }
-    private int padY() { return top() + (transfer() ? 138 : 108); }
+    private int padY() { return top() + (transfer() ? 162 : 132); }
 
     @Override
     protected void init() {
@@ -155,6 +155,10 @@ public class JoinScreen extends Screen {
                     + "pledge to serve " + d.guild() + " with honour: to take on bounties faithfully, "
                     + "to stand by my fellow adventurers, and to uphold the good name of the guild.";
             for (FormattedCharSequence line : font.split(Component.literal(oath), W - 24)) { g.drawString(font, line, x + 12, ty, INK, false); ty += 10; }
+            ty += 3;
+            for (FormattedCharSequence line : font.split(Component.literal("I understand I can't join, transfer to or found another guild for 24 hours after signing."), W - 24)) {
+                g.drawString(font, line, x + 12, ty, 0xFF8A2A1A, false); ty += 10;
+            }
             if (!free()) g.drawString(font, (transfer() ? "Joining + asset transfer fee: " : "Joining fee: ") + cost(), x + 12, padY() - 16, BROWN, false);
 
             int px = padX(), py = padY();

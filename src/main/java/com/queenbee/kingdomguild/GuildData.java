@@ -171,6 +171,10 @@ public class GuildData extends SavedData {
     public final Map<UUID, Member> members = new HashMap<>();
     public final Map<UUID, Guild> guilds = new HashMap<>();
     public final Map<UUID, Party> parties = new HashMap<>();
+    /** Kingdoms down to one member (just the King): kingdom id -> when that started. */
+    public final Map<UUID, Long> soloKingdoms = new HashMap<>();
+    /** Last login per player, to count active players. */
+    public final Map<UUID, Long> lastSeen = new HashMap<>();
 
     public Party partyByName(String name) {
         for (Party p : parties.values()) if (p.name.equalsIgnoreCase(name.trim())) return p;
@@ -229,6 +233,10 @@ public class GuildData extends SavedData {
         for (int i = 0; i < pl.size(); i++) {
             try { Party p = Party.load(pl.getCompound(i)); d.parties.put(p.id, p); } catch (Exception ignored) {}
         }
+        CompoundTag sk = tag.getCompound("soloKingdoms");
+        for (String k : sk.getAllKeys()) try { d.soloKingdoms.put(UUID.fromString(k), sk.getLong(k)); } catch (Exception ignored) {}
+        CompoundTag ls = tag.getCompound("lastSeen");
+        for (String k : ls.getAllKeys()) try { d.lastSeen.put(UUID.fromString(k), ls.getLong(k)); } catch (Exception ignored) {}
         return d;
     }
 
@@ -243,6 +251,12 @@ public class GuildData extends SavedData {
         ListTag pl = new ListTag();
         for (Party p : parties.values()) pl.add(p.save());
         tag.put("parties", pl);
+        CompoundTag sk = new CompoundTag();
+        soloKingdoms.forEach((k, v) -> sk.putLong(k.toString(), v));
+        tag.put("soloKingdoms", sk);
+        CompoundTag ls = new CompoundTag();
+        lastSeen.forEach((k, v) -> ls.putLong(k.toString(), v));
+        tag.put("lastSeen", ls);
         return tag;
     }
 }

@@ -219,6 +219,7 @@ public final class GuildEvents {
             tagCache.remove(sp.getUUID());
             GuildService.updateCards(sp);
             returnPendingCard(sp);
+            KingdomWatch.onLogin(sp);
         }
     }
 
@@ -234,7 +235,8 @@ public final class GuildEvents {
     /** Every 5 seconds: pick up kingdom joins/leaves and rank changes, and refresh name tags and cards. */
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post e) {
-        if (++tick % 100 != 0) return;
+        if (++tick % 1200 == 0) KingdomWatch.tick(e.getServer());
+        if (tick % 100 != 0) return;
         for (ServerPlayer sp : e.getServer().getPlayerList().getPlayers()) {
             returnPendingCard(sp);
             String key = GuildService.tagKey(sp);
