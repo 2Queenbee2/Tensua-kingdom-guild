@@ -1,0 +1,17 @@
+{
+  "name": "ranks.json & guild_levels.json",
+  "icon": "minecraft:paper",
+  "category": "kingdom_guild:config",
+  "sortnum": 1,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)ranks.json$(): the EXP for each rank. SS and SSS are marked as trial ranks.$(br2)$(l)guild_levels.json$(): the guild EXP for each level, $(l)maxMembers$() and $(l)boardSections$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Set boardSections to at least 1, or that guild can't own a board."
+    }
+  ]
+}

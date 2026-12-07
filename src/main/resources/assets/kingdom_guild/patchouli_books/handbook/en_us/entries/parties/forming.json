@@ -1,0 +1,21 @@
+{
+  "name": "Forming a Party",
+  "icon": "minecraft:shield",
+  "category": "kingdom_guild:parties",
+  "sortnum": 0,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Parties hold up to $(l)5$() adventurers."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/party create <name>$()$(li)$(cmd)/party invite <player>$()$(li)$(cmd)/party accept$()$(li)$(cmd)/party leave$()$(li)$(cmd)/party kick <player>$() (leader)$(li)$(cmd)/party disband$() (leader)$(li)$(cmd)/party$() shows your party"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Your party's name shows on every member's Guild Card."
+    }
+  ]
+}

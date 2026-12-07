@@ -1,0 +1,17 @@
+{
+  "name": "The Rank Ladder",
+  "icon": "kingdom_guild:guild_seal",
+  "category": "kingdom_guild:ranks",
+  "sortnum": 0,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Every adventurer starts at rank $(l)F$(). Rank up by earning EXP from bounties:$(li)$(l)F$()  0 EXP$(li)$(l)E$()  100$(li)$(l)D$()  300$(li)$(l)C$()  700$(li)$(l)B$()  1,500$(li)$(l)A$()  3,000$(li)$(l)S$()  6,000"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)SS$() and $(l)SSS$() can't be earned with EXP. They're won only through the trials."
+    }
+  ]
+}

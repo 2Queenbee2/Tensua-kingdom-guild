@@ -1,0 +1,17 @@
+{
+  "name": "Fair Pay Rules",
+  "icon": "minecraft:emerald",
+  "category": "kingdom_guild:bounties",
+  "sortnum": 6,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The guild checks every bounty before it goes up:$(li)The reward must be worth at least $(l)10 bronze$().$(li)$(l)Hunts$() are priced by how strong the mob is. Each kill has a minimum price.$(li)The bounty's rank must match the mob's within one rank."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Gathers$() must pay at least half the items' market price.$(br2)Items are valued at shop prices. Diamond gear is 500 bronze and netherite gear is 4,000. You may pay more, but the guild's bonus only counts up to the market price."
+    }
+  ]
+}

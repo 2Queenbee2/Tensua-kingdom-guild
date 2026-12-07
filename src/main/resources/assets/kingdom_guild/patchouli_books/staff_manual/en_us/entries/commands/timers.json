@@ -1,0 +1,17 @@
+{
+  "name": "Timers & Testing",
+  "icon": "minecraft:clock",
+  "category": "kingdom_guild:commands",
+  "sortnum": 2,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/guildadmin bypass$(): toggles skipping your own timers, dues and quota$(li)$(cmd)/guildadmin resettimers <p>$(): join, transfer, leave and posting timers$(li)$(cmd)/guildadmin postreset <p>$(): bounty posting wait"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/guildadmin selftake true|false$(): let posters take their own bounty (testing)$(li)$(cmd)/guildadmin unlicense <p>$(): treat as never licensed"
+    }
+  ]
+}

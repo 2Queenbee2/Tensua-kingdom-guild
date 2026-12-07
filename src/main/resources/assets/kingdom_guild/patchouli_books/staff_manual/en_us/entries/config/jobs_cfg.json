@@ -1,0 +1,17 @@
+{
+  "name": "jobs.json",
+  "icon": "minecraft:paper",
+  "category": "kingdom_guild:config",
+  "sortnum": 5,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)jobHours$(), $(l)cooldownHours$() (24)$(li)$(l)dailyXpCap$() (3000), $(l)maxLevel$() (20)$(li)$(l)xpPerBronze$(), $(l)payEverySeconds$()$(li)$(l)payFromVault$(): pay from the kingdom vault instead of new coins$(li)$(l)assignRanks$(): who can assign jobs"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Each job sets what counts, its perk attribute, perk per level, XP per action and pay multiplier."
+    }
+  ]
+}

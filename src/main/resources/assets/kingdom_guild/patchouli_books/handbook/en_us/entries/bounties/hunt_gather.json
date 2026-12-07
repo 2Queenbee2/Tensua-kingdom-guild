@@ -1,0 +1,17 @@
+{
+  "name": "Hunts & Gathers",
+  "icon": "minecraft:iron_sword",
+  "category": "kingdom_guild:bounties",
+  "sortnum": 2,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Hunt$(): kill the listed creature. Each kill counts on its own, and your party's kills count too.$(br2)$(l)Gather$(): collect the listed items. Have them all in your inventory when you hand in. They go to the poster."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "When a hunt is done, you'll get a message and the paper is marked complete. Take it to the receptionist.$(br2)Can't finish? Choose $(l)Give up$() at the desk and the bounty goes back on the board."
+    }
+  ]
+}

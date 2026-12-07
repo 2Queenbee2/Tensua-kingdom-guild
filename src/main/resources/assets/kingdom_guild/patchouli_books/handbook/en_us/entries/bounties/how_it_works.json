@@ -1,0 +1,17 @@
+{
+  "name": "How Bounties Work",
+  "icon": "kingdom_guild:bounty_paper",
+  "category": "kingdom_guild:bounties",
+  "sortnum": 0,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Bounties are jobs posted on a guild's $(l)bounty board$(). Every bounty follows the same path:$(li)$(l)Take$() it from the board$(li)$(l)Accept$() it at the receptionist$(li)$(l)Do$() it: hunt or gather$(li)$(l)Hand in$() the paper at the receptionist"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)collect your $(l)reward$()$(br2)Your bounty paper changes as it goes: taken, active, then complete. Use the paper to see your progress."
+    }
+  ]
+}

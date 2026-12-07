@@ -1,0 +1,17 @@
+{
+  "name": "The Bounty Chest",
+  "icon": "minecraft:chest",
+  "category": "kingdom_guild:bounties",
+  "sortnum": 8,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Type $(cmd)/bounty chest$() (or use the reception desk) to open your personal bounty chest."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It collects:$(li)rewards from expired or withdrawn bounties$(li)items gathered for your own bounties$(li)a disbanded party's chest (to the leader)$(li)a disbanded kingdom's vault coins (to the King)"
+    }
+  ]
+}

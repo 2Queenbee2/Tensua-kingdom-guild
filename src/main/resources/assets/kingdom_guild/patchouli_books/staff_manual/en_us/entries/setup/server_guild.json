@@ -1,0 +1,17 @@
+{
+  "name": "The Server Guild",
+  "icon": "minecraft:white_banner",
+  "category": "kingdom_guild:setup",
+  "sortnum": 1,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(cmd)/guildadmin create <name>$() makes a guild with no members. Use it as the server's own guild: it has no kingdom, so dues paid to it are simply removed from circulation."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Give it a guildmaster with $(cmd)/guildadmin setmaster <player> <guild>$(), or leave it staff-run."
+    }
+  ]
+}

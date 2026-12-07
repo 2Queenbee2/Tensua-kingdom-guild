@@ -227,6 +227,7 @@ public final class GuildEvents {
             KingdomWatch.onLogin(sp);
             Dues.onLogin(sp);
             Quota.onLogin(sp);
+            Guidebooks.onLogin(sp);
         }
     }
 

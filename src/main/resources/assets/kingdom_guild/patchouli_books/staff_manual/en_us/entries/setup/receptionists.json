@@ -1,0 +1,17 @@
+{
+  "name": "Receptionists",
+  "icon": "minecraft:bell",
+  "category": "kingdom_guild:setup",
+  "sortnum": 2,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Any NPC can be a receptionist (Custom NPCs works well).$(br2)$(li)Look at the NPC (within 8 blocks)$(li)Run $(cmd)/guild add <guild>$()$(li)Unlink it with $(cmd)/guild unlink$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Players talk to it to open the reception desk. You can link more than one NPC to a guild."
+    }
+  ]
+}

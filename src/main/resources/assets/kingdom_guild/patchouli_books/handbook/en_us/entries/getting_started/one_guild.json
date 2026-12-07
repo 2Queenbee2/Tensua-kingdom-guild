@@ -1,0 +1,22 @@
+{
+  "name": "One Guild at a Time",
+  "icon": "minecraft:paper",
+  "category": "kingdom_guild:getting_started",
+  "sortnum": 3,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "You can belong to only $(l)one guild$(). Joining a different guild is a $(l)transfer$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "To transfer, sign the waiver that gives up your rights in the old guild and pay:$(li)the $(l)asset transfer fee$(): 50 bronze$(li)plus the usual 10 bronze join fee$(br2)Your rank and EXP come with you."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Timers",
+      "text": "$(li)After $(l)joining or transferring$(): wait 24 hours before transferring again or founding a guild.$(li)After $(l)leaving$() a guild: wait 24 hours before joining any guild.$(br2)Leave at the reception desk or with $(cmd)/guild leave <guild>$()."
+    }
+  ]
+}

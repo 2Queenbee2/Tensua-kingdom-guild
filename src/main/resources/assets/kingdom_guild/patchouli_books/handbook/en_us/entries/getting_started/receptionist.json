@@ -1,0 +1,21 @@
+{
+  "name": "The Receptionist",
+  "icon": "minecraft:bell",
+  "category": "kingdom_guild:getting_started",
+  "sortnum": 0,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Every guild works through its $(l)receptionist$(), an NPC at the guild hall. Talk to them to open the reception desk."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "From the desk you can:$(li)join or transfer guilds$(li)view your Guild Card$(li)accept and hand in bounties$(li)open your bounty chest$(li)give up a bounty$(li)pay your weekly dues$(li)replace a lost card (5 silver)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)take the SS and SSS trials$(br2)A receptionist only deals with $(l)their own$() guild's bounty papers."
+    }
+  ]
+}

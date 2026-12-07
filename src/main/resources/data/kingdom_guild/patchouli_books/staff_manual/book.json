@@ -1,0 +1,16 @@
+{
+  "name": "Guild Staff Manual",
+  "subtitle": "Kingdom Guild",
+  "landing_text": "For server owners and staff.$(br2)This manual covers setting up guilds, receptionists, boards and trial arenas, every admin command, and the config files.$(br2)Get a copy with $(cmd)/guildadmin guide$().",
+  "version": 1,
+  "model": "patchouli:book_red",
+  "book_texture": "patchouli:textures/gui/book_red.png",
+  "show_progress": false,
+  "use_resource_pack": true,
+  "i18n": false,
+  "creative_tab": "minecraft:tools_and_utilities",
+  "macros": {
+    "$(cmd)": "$(#7a1a1a)",
+    "$(gold)": "$(#8a6100)"
+  }
+}

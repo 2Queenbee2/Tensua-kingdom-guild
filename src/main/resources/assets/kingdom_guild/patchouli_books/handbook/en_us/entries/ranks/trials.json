@@ -1,0 +1,22 @@
+{
+  "name": "The SS & SSS Trials",
+  "icon": "minecraft:wither_skeleton_skull",
+  "category": "kingdom_guild:ranks",
+  "sortnum": 2,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The trials are open only to those in $(l)God Mode$(). Start them at a receptionist."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Requirements",
+      "text": "$(li)$(l)SS$(): 10,000 EXP, fee 10 gold$(li)$(l)SSS$(): 20,000 EXP, the SS rank, fee 10 gold$(br2)You have $(l)10 minutes$(). Win and you take the rank, and your guild gains 1,000 (SS) or 2,500 (SSS) guild EXP."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Lose and you must wait $(l)72 hours$() to try again."
+    }
+  ]
+}

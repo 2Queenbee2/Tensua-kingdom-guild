@@ -1,0 +1,17 @@
+{
+  "name": "Trial Commands",
+  "icon": "minecraft:black_dye",
+  "category": "kingdom_guild:commands",
+  "sortnum": 1,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/guildadmin trial test <SS|SSS> [p]$(): a practice run with no fee and no cooldown; a win grants nothing$(li)$(cmd)/guildadmin trial stop$(): end all trials$(li)$(cmd)/guildadmin trial reset <p>$(): clear cooldowns$(li)$(cmd)/guildadmin trial grant <p> <rank>$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/guildadmin fightprofile <p>$(): what the Shadow learned"
+    }
+  ]
+}

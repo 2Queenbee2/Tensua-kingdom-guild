@@ -1,0 +1,17 @@
+{
+  "name": "Joining a Guild",
+  "icon": "minecraft:writable_book",
+  "category": "kingdom_guild:getting_started",
+  "sortnum": 1,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Talk to a receptionist and choose $(l)Join Guild$(). The receptionist will ask for the $(l)join fee: 10 bronze$().$(br2)Next you sign the $(l)Guild Charter$(). Draw your signature with the mouse, then confirm. Your Guild Card is issued on the spot."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Read the charter's notice: once you join, you can't join or found another guild for $(l)24 hours$().$(br2)See every guild with $(cmd)/guild list$() and details with $(cmd)/guild info <guild>$()."
+    }
+  ]
+}

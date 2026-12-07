@@ -1,0 +1,22 @@
+{
+  "name": "Weekly Dues",
+  "icon": "minecraft:gold_nugget",
+  "category": "kingdom_guild:duties",
+  "sortnum": 0,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Every 7 days you pay dues to keep the board and registry running. Dues go into your guild's kingdom vault.$(br2)Dues by rank, in bronze:$(li)F 10, E 20, D 30$(li)C 45, B 60, A 80$(li)S, SS and SSS 100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Pay with the $(l)Pay Dues$() button at the reception desk."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Unpaid Dues",
+      "text": "If you don't pay, you'll get a notice in chat and lose $(l)board access$(). You can't take or post bounties until you pay.$(br2)After $(l)3 unpaid weeks$() you're removed from the guild."
+    }
+  ]
+}

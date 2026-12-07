@@ -1,0 +1,17 @@
+{
+  "name": "Guildmaster Tools",
+  "icon": "minecraft:golden_helmet",
+  "category": "kingdom_guild:guilds",
+  "sortnum": 2,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The guildmaster runs the guild:$(li)$(cmd)/guild rename <name>$(), once a day$(li)$(cmd)/guild transfer <player>$() hands over leadership$(li)$(cmd)/guild kick <player>$()$(li)$(cmd)/guild disband <guild>$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Staff place receptionists and bounty boards for your guild.$(br2)If your kingdom falls into tax debt, its guilds are $(l)suspended$() until the debt is paid."
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Posting a Bounty",
+  "icon": "kingdom_guild:bounty_paper",
+  "category": "kingdom_guild:bounties",
+  "sortnum": 5,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:crafting",
+      "recipe": "kingdom_guild:bounty_paper",
+      "text": "Paper and an ink sac make 4 Bounty Papers."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Hold one blank paper in your main hand and use it to write. Choose:$(li)hunt or gather$(li)the creature or item$(li)how many: $(l)10 to 256$()$(li)the rank: F to S$(li)the reward, in the reward slots$(br2)Then right-click your guild's board with the paper to pin it."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "You need a guild license, and you must be in the guild's kingdom.$(br2)To clear a written paper before pinning it, sneak and use it. The reward comes back."
+    }
+  ]
+}

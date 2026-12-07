@@ -1,0 +1,17 @@
+{
+  "name": "Players & Guilds",
+  "icon": "minecraft:player_head",
+  "category": "kingdom_guild:commands",
+  "sortnum": 0,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/guildadmin player <p>$(): rank, EXP, guilds$(li)$(cmd)/guildadmin exp add|set <p> <n>$()$(li)$(cmd)/guildadmin card <p>$(): new Guild Card$(li)$(cmd)/guildadmin sponsor <p>$(): may found a guild$(li)$(cmd)/guildadmin setmaster <p> <guild>$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/guildadmin guildexp add|set <n> <guild>$()$(li)$(cmd)/guildadmin delete <guild>$()$(li)$(cmd)/guildadmin reload$(): reload configs"
+    }
+  ]
+}

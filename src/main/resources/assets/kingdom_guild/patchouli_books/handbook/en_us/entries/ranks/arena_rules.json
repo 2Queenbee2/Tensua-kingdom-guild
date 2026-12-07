@@ -1,0 +1,17 @@
+{
+  "name": "Arena Rules",
+  "icon": "minecraft:barrier",
+  "category": "kingdom_guild:ranks",
+  "sortnum": 4,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Break a rule and the arena stops you:$(li)fight in $(l)survival$() only; changing game mode fails the trial$(li)fight alone$(li)no placing or breaking blocks$(li)no buckets, fire, ender pearls or chorus fruit$(li)no building skills"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Totems: $(l)1$() works in SS, $(l)2$() in SSS.$(br2)You fail if you die, leave the arena, log out or run out of time."
+    }
+  ]
+}

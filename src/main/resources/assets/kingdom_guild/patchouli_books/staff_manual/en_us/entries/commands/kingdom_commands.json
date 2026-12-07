@@ -1,0 +1,17 @@
+{
+  "name": "Kingdoms",
+  "icon": "minecraft:golden_apple",
+  "category": "kingdom_guild:commands",
+  "sortnum": 4,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/guildadmin kingdomgrowth on|off$()$(li)$(cmd)/guildadmin kingdomgrowth status$(): members, age and debt of every kingdom$(li)$(cmd)/guildadmin kingdomgrowth cleardebt <kingdom>$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Growth rules start $(l)off$(). When turned on, kingdom ages count from when the mod first saw each kingdom.$(br2)Exempt a staff kingdom from the 72-hour solo rule by adding its name to $(l)soloKingdomExempt$()."
+    }
+  ]
+}

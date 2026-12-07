@@ -1,0 +1,6 @@
+{
+  "name": "Commands",
+  "description": "A quick list of every player command.",
+  "icon": "minecraft:writable_book",
+  "sortnum": 6
+}

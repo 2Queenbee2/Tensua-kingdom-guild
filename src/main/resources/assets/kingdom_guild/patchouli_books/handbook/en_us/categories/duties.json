@@ -1,0 +1,6 @@
+{
+  "name": "Weekly Duties",
+  "description": "Every adventurer pays weekly dues and completes a weekly number of bounties.",
+  "icon": "minecraft:clock",
+  "sortnum": 3
+}

@@ -1,0 +1,13 @@
+{
+  "name": "The Party Chest",
+  "icon": "minecraft:barrel",
+  "category": "kingdom_guild:parties",
+  "sortnum": 2,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Open it with $(cmd)/party chest$().$(br2)The leader can $(cmd)/party chest lock$() it so only they can open it, or $(cmd)/party chest unlock$() it for everyone.$(br2)If the party disbands, anything inside goes to the leader's bounty chest."
+    }
+  ]
+}

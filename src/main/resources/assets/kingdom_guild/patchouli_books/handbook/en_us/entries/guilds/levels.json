@@ -1,0 +1,17 @@
+{
+  "name": "Guild Levels",
+  "icon": "minecraft:beacon",
+  "category": "kingdom_guild:guilds",
+  "sortnum": 1,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Guilds earn guild EXP from members' bounties and from trial wins. Higher levels allow more members:$(li)$(l)Lv1$() 0 EXP, 10 members$(li)$(l)Lv2$() 500, 15$(li)$(l)Lv3$() 1,500, 20$(li)$(l)Lv4$() 4,000, 30$(li)$(l)Lv5$() 10,000, 50"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Higher levels also allow bigger bounty boards."
+    }
+  ]
+}

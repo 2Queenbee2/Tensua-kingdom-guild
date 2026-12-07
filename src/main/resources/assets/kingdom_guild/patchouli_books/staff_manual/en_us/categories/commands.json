@@ -1,0 +1,6 @@
+{
+  "name": "Admin Commands",
+  "description": "Every /guildadmin command, grouped by what it's for. All need the kingdom_guild.admin permission (op level 2 by default).",
+  "icon": "minecraft:command_block",
+  "sortnum": 1
+}

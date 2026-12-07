@@ -1,0 +1,21 @@
+{
+  "name": "Requirements",
+  "icon": "minecraft:crafting_table",
+  "category": "kingdom_guild:setup",
+  "sortnum": 0,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Kingdom Guild$() runs on NeoForge 1.21.1."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Tensura Kingdoms$(): kingdom vaults, members, founding and the kingdom rules$(li)$(l)OWASkillLock$(): God Mode and the SS/SSS trials$(li)$(l)Patchouli$(): these books$(li)$(l)ManasCore + Tensura$(): skills and races for the Shadow"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Without one of these, only the features that need it switch off."
+    }
+  ]
+}

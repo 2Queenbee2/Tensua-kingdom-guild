@@ -1,0 +1,17 @@
+{
+  "name": "item_prices.json",
+  "icon": "minecraft:paper",
+  "category": "kingdom_guild:config",
+  "sortnum": 3,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Market prices in bronze, used for reward values, gather minimums and the guild bonus.$(br2)Entries can be an item id, a $(l)#tag$(), $(l)meal:<mod>$() or $(l)*$() wildcards. Enchanted books are priced by level."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Set from the Spud's Shops guide: diamond gear 500, netherite gear 4,000."
+    }
+  ]
+}

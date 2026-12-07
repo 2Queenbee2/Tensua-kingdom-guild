@@ -1,0 +1,17 @@
+{
+  "name": "Bounty Boards",
+  "icon": "minecraft:item_frame",
+  "category": "kingdom_guild:setup",
+  "sortnum": 3,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Build the back wall from one block type that's different from its surroundings: $(l)2 tall$() and $(l)3, 6, 9...$() wide.$(br2)Look at the wall and run $(cmd)/board create <guild>$(). Each wall block holds one bounty."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/board info$(): the board you're looking at$(li)$(cmd)/board remove$(): pinned bounties go back to their posters$(br2)The guild's level limits how many 3x2 sections it can own, set by $(l)boardSections$() in guild_levels.json."
+    }
+  ]
+}

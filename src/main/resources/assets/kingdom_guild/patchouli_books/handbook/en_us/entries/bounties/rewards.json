@@ -1,0 +1,17 @@
+{
+  "name": "Rewards & the Guild Bonus",
+  "icon": "minecraft:gold_ingot",
+  "category": "kingdom_guild:bounties",
+  "sortnum": 4,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "When you hand in a finished bounty you get the poster's reward and the EXP for its rank.$(br2)The guild adds a $(l)10% bonus$() in coins, based on the reward's value. Items count at their market price. The bonus is never less than 1 bronze."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Clear some inventory space first. Anything that doesn't fit drops at your feet."
+    }
+  ]
+}

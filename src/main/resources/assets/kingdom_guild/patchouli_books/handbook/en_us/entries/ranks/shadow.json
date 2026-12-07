@@ -1,0 +1,21 @@
+{
+  "name": "Your Shadow",
+  "icon": "minecraft:black_dye",
+  "category": "kingdom_guild:ranks",
+  "sortnum": 3,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "In the arena you face your $(l)Shadow$(): a copy of you as you are when the trial begins.$(br2)$(li)your stats, armour and skin$(li)your best sword, bow and shield$(li)only $(l)level 1$() arrows$(li)no totems, potions or food"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It uses $(l)3 random attack skills$() from your current race. Healing skills are copied at base mastery, which gives you a small edge.$(br2)The guild records how you fight from rank F onward, with ranks A to S counting most. Your Shadow fights the way you do."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The SSS Shadow is $(l)1.5x$() stronger."
+    }
+  ]
+}

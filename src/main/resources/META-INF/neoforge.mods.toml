@@ -38,3 +38,10 @@ type = "optional"
 versionRange = "*"
 ordering = "NONE"
 side = "BOTH"
+
+[[dependencies.kingdom_guild]]
+modId = "patchouli"
+type = "optional"
+versionRange = "*"
+ordering = "NONE"
+side = "BOTH"

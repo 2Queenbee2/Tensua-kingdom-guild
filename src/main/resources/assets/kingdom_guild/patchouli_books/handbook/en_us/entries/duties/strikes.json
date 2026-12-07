@@ -1,0 +1,17 @@
+{
+  "name": "Strikes",
+  "icon": "minecraft:redstone_torch",
+  "category": "kingdom_guild:duties",
+  "sortnum": 2,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Miss your quota and you get a $(l)strike$(). You then have $(l)2 days$() to finish the bounties you still owe.$(br2)Catch up in time and the strike clears.$(br2)Fail to catch up and you're reset to $(l)rank F with 0 EXP$(). SS and SSS are lost too."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Going away? Ask staff to $(l)pause$() your quota before you leave. Being offline doesn't stop the clock."
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "name": "Kingdom Jobs",
+  "icon": "minecraft:iron_pickaxe",
+  "category": "kingdom_guild:guilds",
+  "sortnum": 4,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Kingdom members can take a job:$(li)$(cmd)/job list$()$(li)$(cmd)/job join <job>$()$(li)$(cmd)/job info$()$(li)$(cmd)/job quit$()$(br2)A King or Lord can also $(cmd)/job assign$() or $(cmd)/job remove$() a member."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "You hold one job at a time. A job lasts $(l)24 hours$(), and you then wait 24 hours before taking the same job again."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "The Jobs",
+      "text": "$(li)$(l)Guard$(): kill hostile mobs and bosses$(li)$(l)Miner$(): mine ores$(li)$(l)Farmer$(): harvest fully grown crops$(li)$(l)Hunter$(): hunt mobs that drop food$(li)$(l)Fisher$(): catch with a rod$(li)$(l)Lumberjack$(): chop logs"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Work earns job XP (up to 3,000 a day) and pays bronze every minute. Job levels, up to 20, give a small perk that matches the job."
+    }
+  ]
+}

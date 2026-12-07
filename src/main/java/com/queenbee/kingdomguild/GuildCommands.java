@@ -57,6 +57,7 @@ public final class GuildCommands {
                     c.getSource().sendSuccess(() -> Component.literal(st.isEmpty() ? "You have no bounty quota." : st), false);
                     return 1;
                 }))
+                .then(Commands.literal("guide").executes(c -> { Guidebooks.give(c.getSource().getPlayerOrException(), Guidebooks.HANDBOOK); return 1; }))
                 .then(Commands.literal("list").executes(GuildCommands::list))
                 .then(Commands.literal("info").then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(GuildCommands::guildInfo)))
                 .then(Commands.literal("create").then(Commands.argument("name", StringArgumentType.greedyString()).executes(c -> {
@@ -83,6 +84,8 @@ public final class GuildCommands {
                 .then(Commands.argument("player", EntityArgument.player()).executes(GuildCommands::sponsor)));
 
         LiteralArgumentBuilder<CommandSourceStack> admin = Commands.literal("guildadmin").requires(perm(GuildPermissions.ADMIN));
+        admin.then(Commands.literal("guide").executes(c -> { Guidebooks.give(c.getSource().getPlayerOrException(), Guidebooks.STAFF); return 1; })
+                .then(Commands.argument("player", EntityArgument.player()).executes(c -> { Guidebooks.give(EntityArgument.getPlayer(c, "player"), Guidebooks.HANDBOOK); return 1; })));
         admin.then(Commands.literal("reload").executes(c -> {
             GuildConfig.load();
             c.getSource().sendSuccess(() -> Component.literal("Kingdom Guild config reloaded."), true);

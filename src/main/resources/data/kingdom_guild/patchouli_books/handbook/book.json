@@ -1,0 +1,16 @@
+{
+  "name": "Adventurer's Handbook",
+  "subtitle": "Kingdom Guild",
+  "landing_text": "Welcome, adventurer.$(br2)This handbook covers everything the guild expects of you: joining, ranks, bounties, weekly duties, parties, the SS and SSS trials, and kingdom life.$(br2)Lost it? Get another with $(cmd)/guild guide$().",
+  "version": 1,
+  "model": "patchouli:book_brown",
+  "book_texture": "patchouli:textures/gui/book_brown.png",
+  "show_progress": false,
+  "use_resource_pack": true,
+  "i18n": false,
+  "creative_tab": "minecraft:tools_and_utilities",
+  "macros": {
+    "$(cmd)": "$(#7a1a1a)",
+    "$(gold)": "$(#8a6100)"
+  }
+}

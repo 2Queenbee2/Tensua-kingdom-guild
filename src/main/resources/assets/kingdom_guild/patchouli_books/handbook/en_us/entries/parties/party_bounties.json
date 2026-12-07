@@ -1,0 +1,13 @@
+{
+  "name": "Party Bounties",
+  "icon": "kingdom_guild:bounty_paper",
+  "category": "kingdom_guild:parties",
+  "sortnum": 1,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "When a party member accepts a bounty, the whole party shares it.$(br2)$(li)Every member's kills count toward a hunt.$(li)Every member gets the EXP and quota credit.$(li)The reward goes into the $(l)party chest$()."
+    }
+  ]
+}

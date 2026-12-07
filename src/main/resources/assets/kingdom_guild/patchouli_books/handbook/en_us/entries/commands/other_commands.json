@@ -1,0 +1,17 @@
+{
+  "name": "Party & Job Commands",
+  "icon": "minecraft:writable_book",
+  "category": "kingdom_guild:commands",
+  "sortnum": 1,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/party create <name>$()$(li)$(cmd)/party invite <player>$()$(li)$(cmd)/party accept$()$(li)$(cmd)/party leave$()$(li)$(cmd)/party kick <player>$()$(li)$(cmd)/party disband$()$(li)$(cmd)/party chest$() (lock/unlock)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/job list$()$(li)$(cmd)/job join <job>$()$(li)$(cmd)/job info$()$(li)$(cmd)/job quit$()"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Weekly Bounty Quota",
+  "icon": "minecraft:target",
+  "category": "kingdom_guild:duties",
+  "sortnum": 1,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Finish a set number of bounties each week:$(li)F 1, E 2, D 3$(li)C 5, B 6, A 8$(li)S 10, SS 15, SSS 20$(br2)Every bounty you hand in counts. Party bounties count for every member."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Check your progress with $(cmd)/guild quota$(), on your Guild Card, or when you log in."
+    }
+  ]
+}

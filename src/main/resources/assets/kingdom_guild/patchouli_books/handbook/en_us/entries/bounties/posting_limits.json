@@ -1,0 +1,17 @@
+{
+  "name": "Posting Limits",
+  "icon": "minecraft:hopper",
+  "category": "kingdom_guild:bounties",
+  "sortnum": 7,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Up to $(l)3$() of your bounties on the boards at once.$(li)After posting 3, wait $(l)24 hours$() to post again.$(li)Withdraw your own bounty from the board view to get the reward back."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Expired bounties send their reward to your bounty chest."
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "Founding a Guild",
+  "icon": "minecraft:white_banner",
+  "category": "kingdom_guild:guilds",
+  "sortnum": 0,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Guilds are founded inside a kingdom. The $(l)King$() can found one. Other members need a sponsorship from their King or a Lord, given with $(cmd)/sponsor <player>$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Your kingdom needs enough members:$(li)$(l)2$() while the server has under 20 active players$(li)$(l)3$() from 20 active players$(li)$(l)5$() from 40$(br2)Active means seen in the last 14 days."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Then $(cmd)/guild create <name>$(). Names are 3 to 15 letters. You can lead one guild, and the 24-hour join and leave timers apply."
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Earning EXP",
+  "icon": "minecraft:experience_bottle",
+  "category": "kingdom_guild:ranks",
+  "sortnum": 1,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Each finished bounty gives EXP by its rank:$(li)$(l)F$() 10, $(l)E$() 20, $(l)D$() 40$(li)$(l)C$() 80, $(l)B$() 150$(li)$(l)A$() 300, $(l)S$() 600$(br2)Your guild also gains $(l)10%$() of that as guild EXP, which levels the guild up."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "You can only accept bounties of your rank or $(l)lower$(). Check your EXP on your Guild Card."
+    }
+  ]
+}

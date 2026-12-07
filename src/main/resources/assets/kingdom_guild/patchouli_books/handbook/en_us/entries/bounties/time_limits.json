@@ -1,0 +1,17 @@
+{
+  "name": "Time Limits",
+  "icon": "minecraft:clock",
+  "category": "kingdom_guild:bounties",
+  "sortnum": 3,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)On the board:$() a bounty waits this long, then expires and the reward goes back to the poster:$(li)F 3 days, E 4, D 5$(li)C 7 days, B 10$(li)A 12 days, S 14"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)After you take it:$() you have this long to finish and hand it in:$(li)F and E: 1 day$(li)D and C: 2 days$(li)B 3 days, A 4, S 5$(br2)Run out and the paper crumbles. The bounty goes back on the board."
+    }
+  ]
+}

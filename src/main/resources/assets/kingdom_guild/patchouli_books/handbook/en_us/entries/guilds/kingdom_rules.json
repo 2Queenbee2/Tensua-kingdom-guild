@@ -1,0 +1,22 @@
+{
+  "name": "Kingdom Rules",
+  "icon": "minecraft:golden_apple",
+  "category": "kingdom_guild:guilds",
+  "sortnum": 3,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Kingdoms are meant to be shared. A kingdom with only its $(l)King$() has $(l)72 hours$() to gain a member, or it disbands. Coins in its vault go to the King's bounty chest."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Growth",
+      "text": "When staff turn on growth rules, kingdoms must reach:$(li)$(l)5$() members by 14 days old$(li)$(l)10$() by 28 days$(li)$(l)15$() by 56 days"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "A kingdom that falls short pays a weekly tax from its vault for each missing member. Tax it can't pay becomes $(l)debt$(). While in debt, its guilds are suspended and it can't claim or buy land."
+    }
+  ]
+}

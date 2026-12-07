@@ -1,0 +1,23 @@
+{
+  "name": "Your Guild Card",
+  "icon": "kingdom_guild:guild_card",
+  "category": "kingdom_guild:getting_started",
+  "sortnum": 2,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "kingdom_guild:guild_card",
+      "text": "Your license as an adventurer. Use it, or type $(cmd)/guild card$(), to open it anywhere.",
+      "title": "Guild Card"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The card shows your name, guild, $(l)rank$() and $(l)EXP$(). The quest panel shows your active bounty, or your weekly quota when you have none.$(br2)The gold $(l)PARTY$() plaque beside your rank shows your party's name, and is empty when you're not in one."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The card's art changes as you rank up. Lost it? A receptionist replaces it for $(l)5 silver$()."
+    }
+  ]
+}

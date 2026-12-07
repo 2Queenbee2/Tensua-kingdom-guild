@@ -1,0 +1,17 @@
+{
+  "name": "Taking a Bounty",
+  "icon": "minecraft:item_frame",
+  "category": "kingdom_guild:bounties",
+  "sortnum": 1,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Right-click a guild's bounty board to browse it. Each bounty shows its rank, target, reward and time left.$(br2)Take one and its paper goes in your inventory. Bring the paper to $(l)that guild's$() receptionist and accept it."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)You can only accept bounties of your rank or lower.$(li)You can hold up to $(l)3$() active bounties.$(li)Changed your mind before accepting? Right-click the board with the paper to put it back."
+    }
+  ]
+}

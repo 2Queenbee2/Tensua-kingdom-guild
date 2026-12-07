@@ -1,0 +1,17 @@
+{
+  "name": "trials.json",
+  "icon": "minecraft:paper",
+  "category": "kingdom_guild:config",
+  "sortnum": 4,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Per trial: $(l)requiredExp$(), $(l)fee$(), $(l)cooldownHours$(), $(l)timeLimitSeconds$(), $(l)arenaRadius$(), $(l)maxTotems$(), $(l)shadowPower$() and $(l)guildExpReward$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Skill lists: $(l)shadowSkillBlocklist$(), $(l)shadowBaseHealingSkills$(), $(l)shadowNonCombatSkills$() and $(l)trialBannedSkills$()."
+    }
+  ]
+}

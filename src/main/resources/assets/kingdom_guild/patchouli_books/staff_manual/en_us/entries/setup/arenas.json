@@ -1,0 +1,17 @@
+{
+  "name": "Trial Arenas",
+  "icon": "minecraft:wither_skeleton_skull",
+  "category": "kingdom_guild:setup",
+  "sortnum": 4,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Each trial (SS, SSS) needs an arena. Stand where each side should spawn and run:$(li)$(cmd)/guildadmin trial setup SS player$()$(li)$(cmd)/guildadmin trial setup SS boss$()$(br2)Repeat for SSS. The arena is a 30-block radius around the player point."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Check with $(cmd)/guildadmin trial info$(): each trial shows ready or NOT SET UP."
+    }
+  ]
+}

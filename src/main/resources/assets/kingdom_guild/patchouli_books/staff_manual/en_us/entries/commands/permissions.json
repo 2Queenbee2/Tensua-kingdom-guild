@@ -1,0 +1,17 @@
+{
+  "name": "Permissions",
+  "icon": "minecraft:name_tag",
+  "category": "kingdom_guild:commands",
+  "sortnum": 5,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Permission nodes (LuckPerms or any permission mod):$(li)$(l)kingdom_guild.admin$(): /guildadmin (op 2)$(li)$(l)kingdom_guild.add$(): /guild add, /guild unlink, /board (op 2)$(li)$(l)kingdom_guild.sponsor$(): /sponsor (everyone; still King or Lord only)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)kingdom_guild.create$(): found a guild without King or sponsor (nobody by default)"
+    }
+  ]
+}

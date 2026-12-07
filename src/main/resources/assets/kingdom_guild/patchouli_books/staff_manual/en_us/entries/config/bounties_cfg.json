@@ -1,0 +1,17 @@
+{
+  "name": "bounties.json",
+  "icon": "minecraft:paper",
+  "category": "kingdom_guild:config",
+  "sortnum": 2,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)rankExp$(): player EXP per bounty rank$(li)$(l)guildExpShare$() (0.1)$(li)$(l)boardHours$(), $(l)huntHours$(): time limits$(li)$(l)minAmount$() (10), $(l)maxAmount$() (256)$(li)$(l)minRewardValue$() (10), $(l)guildBonusPercent$() (0.1)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)huntTiers$(): rank and price by mob strength$(li)$(l)rankTolerance$() (1), $(l)gatherMinShare$() (0.5)$(li)$(l)postsPerCycle$() (3), $(l)postCooldownHours$() (24)$(li)$(l)rewardBlacklist$()"
+    }
+  ]
+}

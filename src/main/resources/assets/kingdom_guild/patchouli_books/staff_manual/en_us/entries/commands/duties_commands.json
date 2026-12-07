@@ -1,0 +1,17 @@
+{
+  "name": "Dues & Quota",
+  "icon": "minecraft:gold_nugget",
+  "category": "kingdom_guild:commands",
+  "sortnum": 3,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/guildadmin dues <p> due$(): make dues due now$(li)$(cmd)/guildadmin dues <p> paid$(): mark paid for this week$(li)$(cmd)/guildadmin quota pause <p> <weeks>$(): for real absences, 0 unpauses$(li)$(cmd)/guildadmin quota status <p>$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/guildadmin quota strike <p>$(): end their week now (testing)$(br2)Pause before someone leaves. Being offline does not stop the quota."
+    }
+  ]
+}

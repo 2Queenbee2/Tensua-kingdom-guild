@@ -1,0 +1,17 @@
+{
+  "name": "general.json",
+  "icon": "minecraft:paper",
+  "category": "kingdom_guild:config",
+  "sortnum": 0,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)joinFee$(), $(l)transferFee$(), $(l)replacementCardFee$()$(li)$(l)transferLockHours$(), $(l)rejoinWaitHours$() (24)$(li)$(l)duesByRank$(), $(l)duesKickWeeks$() (3)$(li)$(l)quotaByRank$(), $(l)quotaGraceHours$() (48)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)soloKingdomMinutes$() (4320 = 72h), $(l)soloKingdomExempt$()$(li)$(l)foundMembersSteps$(): kingdom size needed to found a guild$(li)$(l)growthMilestones$(), $(l)taxPerMissingMember$() (5000 bronze)$(li)$(l)maxPartySize$(), $(l)partyRewardMode$() (chest, split or submitter)"
+    }
+  ]
+}
