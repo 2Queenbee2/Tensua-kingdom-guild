@@ -96,8 +96,6 @@ public class GuildCardScreen extends Screen {
         }
         // party, beside the rank
         if (!card.party().isEmpty()) {
-            String label = "Party: " + card.party();
-            net.minecraft.network.chat.Component bold = net.minecraft.network.chat.Component.literal(label);   // same plain font as the guild title (bold looked clumped)
             int px, py; float maxW, sc;
             if (L.party != null) {
                 px = ax(L.party.x); py = ay(L.party.cy);
@@ -108,18 +106,51 @@ public class GuildCardScreen extends Screen {
                 py = ay(L.rank.cy);
                 maxW = L.bar != null ? ax(L.bar[2]) - px + 60 * s : 200 * s; sc = 2.2f * k();
             } else { px = -1; py = 0; maxW = 0; sc = 0; }
-            if (px >= 0) {
-                int bw = Math.max(1, font.width(bold));
-                float scale = Math.min(sc, maxW / bw);
-                g.pose().pushPose();
-                g.pose().translate(px, py - 4 * scale, 0);
-                g.pose().scale(scale, scale, 1f);
-                g.drawString(font, bold, 0, 0, 0xFF5A1414, false);
-                g.pose().popPose();
-            }
+            if (px >= 0) drawPartyPlaque(g, card.party(), px, py, maxW);
         }
 
         g.drawCenteredString(font, "Press Esc to close", width / 2, top + h + 4, 0xFF9A9A9A);
+    }
+
+    /** A two-part plaque: a gold "PARTY" tab and a crimson ribbon with the party name, in the card's colours. */
+    private void drawPartyPlaque(GuiGraphics g, String name, int x, int cy, float maxW) {
+        int H = Math.max(14, Math.round(22 * s));
+        float ts = H * 0.5f / 8f;                 // name text scale
+        int pad = Math.max(3, Math.round(6 * s));
+        float tagScale = ts * 0.62f;
+        String tag = "PARTY";
+        int tagW = Math.round(font.width(tag) * tagScale) + pad * 2;
+        int nameW = Math.round(font.width(name) * ts) + pad * 2;
+        if (tagW + nameW > maxW) {               // long names shrink to fit
+            float room = Math.max(10, maxW - tagW - pad * 2);
+            ts = Math.min(ts, room / Math.max(1, font.width(name)));
+            nameW = Math.round(font.width(name) * ts) + pad * 2;
+        }
+        int y1 = cy - H / 2, y2 = y1 + H;
+        int x2 = x + tagW + nameW;
+        int GOLD = 0xFFD6AF60, GOLD_DARK = 0xFF8A6A2C, EDGE = 0xFF3A200C, RED = 0xFF7A1A1A, RED_DARK = 0xFF5A1010;
+        // outer edge + gold frame
+        g.fill(x - 2, y1 - 2, x2 + 2, y2 + 2, EDGE);
+        g.fill(x - 1, y1 - 1, x2 + 1, y2 + 1, GOLD);
+        // gold tab
+        g.fill(x, y1, x + tagW, y2, GOLD);
+        g.fill(x, y2 - Math.max(1, H / 6), x + tagW, y2, GOLD_DARK);
+        // crimson ribbon with a soft highlight
+        g.fill(x + tagW, y1, x2, y2, RED);
+        g.fill(x + tagW, y1, x2, y1 + Math.max(1, H / 5), 0xFF922626);
+        g.fill(x + tagW, y2 - Math.max(1, H / 6), x2, y2, RED_DARK);
+        g.fill(x + tagW, y1, x + tagW + 1, y2, EDGE);   // divider
+        // text
+        g.pose().pushPose();
+        g.pose().translate(x + pad, cy - 4 * tagScale + 0.5f, 0);
+        g.pose().scale(tagScale, tagScale, 1f);
+        g.drawString(font, tag, 0, 0, 0xFF3A200C, false);
+        g.pose().popPose();
+        g.pose().pushPose();
+        g.pose().translate(x + tagW + pad, cy - 4 * ts, 0);
+        g.pose().scale(ts, ts, 1f);
+        g.drawString(font, name, 0, 0, 0xFFF2E3BE, true);
+        g.pose().popPose();
     }
 
     private float fitScale(String str, float max, float maxWidth) {
