@@ -102,9 +102,9 @@ public class GuildCardScreen extends Screen {
                 maxW = (L.party.maxWidth > 0 ? L.party.maxWidth : 140) * s; sc = L.party.scale * k();
             } else if (L.rank != null && L.rank.draw) {
                 float rs = (card.rank().length() > 2 ? 2.0f : L.rank.scale) * k();
-                px = ax(L.rank.x) + Math.round(font.width(card.rank()) * rs) + Math.round(8 * k());
+                px = ax(L.rank.x) + Math.round(font.width(card.rank()) * rs) + Math.round(10 * u());
                 py = ay(L.rank.cy);
-                maxW = L.bar != null ? ax(L.bar[2]) - px + 60 * s : 200 * s; sc = 2.2f * k();
+                maxW = L.bar != null ? ax(L.bar[2]) - px + 60 * u() : 200 * u(); sc = 2.2f * k();
             } else { px = -1; py = 0; maxW = 0; sc = 0; }
             if (px >= 0) drawPartyPlaque(g, card.party(), px, py, maxW);
         }
@@ -114,9 +114,9 @@ public class GuildCardScreen extends Screen {
 
     /** A two-part plaque: a gold "PARTY" tab and a crimson ribbon with the party name, in the card's colours. */
     private void drawPartyPlaque(GuiGraphics g, String name, int x, int cy, float maxW) {
-        int H = Math.max(16, Math.round(28 * s));
+        int H = Math.max(16, Math.round(28 * u()));
         float ts = H * 0.55f / 8f;                // name text scale
-        int pad = Math.max(3, Math.round(6 * s));
+        int pad = Math.max(3, Math.round(6 * u()));
         float tagScale = ts * 0.62f;
         String tag = "PARTY";
         int tagW = Math.round(font.width(tag) * tagScale) + pad * 2;
@@ -128,7 +128,8 @@ public class GuildCardScreen extends Screen {
         }
         int y1 = cy - H / 2, y2 = y1 + H;
         int x2 = x + tagW + nameW;
-        int GOLD = 0xFFD6AF60, GOLD_DARK = 0xFF8A6A2C, EDGE = 0xFF3A200C, RED = 0xFF7A1A1A, RED_DARK = 0xFF5A1010;
+        int GOLD = 0xFFD6AF60, GOLD_DARK = 0xFF8A6A2C, EDGE = 0xFF3A200C;
+        int RED = L.partyColor(0xFF7A1A1A), RED_DARK = shade(RED, 0.72f), RED_LIGHT = shade(RED, 1.22f);
         // outer edge + gold frame
         g.fill(x - 2, y1 - 2, x2 + 2, y2 + 2, EDGE);
         g.fill(x - 1, y1 - 1, x2 + 1, y2 + 1, GOLD);
@@ -137,7 +138,7 @@ public class GuildCardScreen extends Screen {
         g.fill(x, y2 - Math.max(1, H / 6), x + tagW, y2, GOLD_DARK);
         // crimson ribbon with a soft highlight
         g.fill(x + tagW, y1, x2, y2, RED);
-        g.fill(x + tagW, y1, x2, y1 + Math.max(1, H / 5), 0xFF922626);
+        g.fill(x + tagW, y1, x2, y1 + Math.max(1, H / 5), RED_LIGHT);
         g.fill(x + tagW, y2 - Math.max(1, H / 6), x2, y2, RED_DARK);
         g.fill(x + tagW, y1, x + tagW + 1, y2, EDGE);   // divider
         // text
@@ -151,6 +152,14 @@ public class GuildCardScreen extends Screen {
         g.pose().scale(ts, ts, 1f);
         g.drawString(font, name, 0, 0, 0xFFF2E3BE, true);
         g.pose().popPose();
+    }
+
+    /** Screen pixels per unit of the SS/SSS card art, so the plaque is the same size on every card design. */
+    private float u() { return k() * 400f / 756f; }
+
+    private static int shade(int argb, float f) {
+        int r = Math.min(255, Math.round(((argb >> 16) & 255) * f)), gr = Math.min(255, Math.round(((argb >> 8) & 255) * f)), b = Math.min(255, Math.round((argb & 255) * f));
+        return 0xFF000000 | (r << 16) | (gr << 8) | b;
     }
 
     private float fitScale(String str, float max, float maxWidth) {

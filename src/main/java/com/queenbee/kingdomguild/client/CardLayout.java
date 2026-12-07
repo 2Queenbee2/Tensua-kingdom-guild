@@ -26,7 +26,13 @@ public class CardLayout {
     public int[] bar;
     public String barColor;           // optional "#RRGGBB"; otherwise the rank colour
     public Quest quest;
-    public Text party;                // optional; defaults to a third line in the quest panel
+    public Text party;                // optional position of the party plaque; default: right after the drawn rank
+    public String partyColor;         // "#RRGGBB" ribbon colour of the party plaque (the card's colour)
+
+    public int partyColor(int fallback) {
+        try { return partyColor == null ? fallback : 0xFF000000 | Integer.parseInt(partyColor.replace("#", ""), 16); }
+        catch (NumberFormatException e) { return fallback; }
+    }
 
     public static class Text { public int x, cx, cy, maxWidth; public float scale = 1f; }
     public static class Rank { public boolean draw = true; public int x, cy; public float scale = 2.4f; }

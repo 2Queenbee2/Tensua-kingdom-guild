@@ -45,9 +45,10 @@
     "maxWidth": 640
   },
   "party": {
-    "x": 474,
-    "cy": 249,
+    "x": 464,
+    "cy": 245,
     "maxWidth": 200,
     "scale": 2.4
-  }
+  },
+  "partyColor": "#432864"
 }
