@@ -164,6 +164,23 @@ public final class GuildCommands {
                     c.getSource().sendFailure(Component.literal("No kingdom called " + name + "."));
                     return 0;
                 }))));
+        admin.then(Commands.literal("dues").then(Commands.argument("player", EntityArgument.player())
+                .then(Commands.literal("due").executes(c -> {
+                    ServerPlayer dp = EntityArgument.getPlayer(c, "player");
+                    GuildData gd = GuildData.get(dp.server);
+                    GuildData.Member dm = gd.member(dp.getUUID());
+                    dm.duesPaidUntil = System.currentTimeMillis() - 1000; dm.duesWarned = false; gd.setDirty();
+                    c.getSource().sendSuccess(() -> Component.literal(dp.getGameProfile().getName() + "'s weekly dues are now due."), true);
+                    return 1;
+                }))
+                .then(Commands.literal("paid").executes(c -> {
+                    ServerPlayer dp = EntityArgument.getPlayer(c, "player");
+                    GuildData gd = GuildData.get(dp.server);
+                    GuildData.Member dm = gd.member(dp.getUUID());
+                    dm.duesPaidUntil = System.currentTimeMillis() + Math.max(1, GuildConfig.general.duesIntervalDays) * 86_400_000L; dm.duesWarned = false; gd.setDirty();
+                    c.getSource().sendSuccess(() -> Component.literal(dp.getGameProfile().getName() + "'s dues are covered for a week."), true);
+                    return 1;
+                }))));
         admin.then(Commands.literal("bypass").executes(c -> {
             ServerPlayer bp = c.getSource().getPlayerOrException();
             boolean on = GuildService.BYPASS.add(bp.getUUID());
