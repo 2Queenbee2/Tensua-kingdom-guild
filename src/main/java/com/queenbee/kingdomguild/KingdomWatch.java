@@ -12,17 +12,17 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Keeps kingdoms from being one-person shows: a kingdom down to just its King has soloKingdomHours to gain
+ * Keeps kingdoms from being one-person shows: a kingdom down to just its King has soloKingdomMinutes to gain
  * another member, or it disbands. Also counts active players for the guild founding rule.
  */
 public final class KingdomWatch {
     private static final Map<UUID, Set<String>> WARNED = new HashMap<>();
 
-    private static long limitMs() { return GuildConfig.general.soloKingdomHours * 3_600_000L; }
+    private static long limitMs() { return GuildConfig.general.soloKingdomMinutes * 60_000L; }
 
     /** Every minute. */
     public static void tick(MinecraftServer server) {
-        if (GuildConfig.general.soloKingdomHours <= 0 || !KingdomsBridge.available()) return;
+        if (GuildConfig.general.soloKingdomMinutes <= 0 || !KingdomsBridge.available()) return;
         GuildData data = GuildData.get(server);
         long now = System.currentTimeMillis();
         Set<UUID> alive = new HashSet<>();
@@ -46,9 +46,9 @@ public final class KingdomWatch {
                     data.soloKingdoms.remove(k.id());
                     data.setDirty();
                     WARNED.remove(k.id());
-                    KingdomGuild.LOG.info("Kingdom {} disbanded: no second member within {} hours", k.name(), GuildConfig.general.soloKingdomHours);
+                    KingdomGuild.LOG.info("Kingdom {} disbanded: no second member within {} minutes", k.name(), GuildConfig.general.soloKingdomMinutes);
                     server.getPlayerList().broadcastSystemMessage(Component.literal("The kingdom of " + k.name()
-                            + " has fallen: its King stood alone for " + GuildConfig.general.soloKingdomHours + " hours.").withStyle(ChatFormatting.GRAY), false);
+                            + " has fallen: its King stood alone for " + com.queenbee.kingdomguild.bounty.BountyData.Bounty.left(limitMs()) + ".").withStyle(ChatFormatting.GRAY), false);
                 }
             } else if (left <= 3_600_000L) warn(server, k, left, "1h");
             else if (left <= limitMs() / 2) warn(server, k, left, "half");
@@ -74,7 +74,7 @@ public final class KingdomWatch {
         data.setDirty();
         KingdomsBridge.of(p.getUUID()).ifPresent(k -> {
             Long since = data.soloKingdoms.get(k.id());
-            if (since != null && k.isKing(p.getUUID()) && GuildConfig.general.soloKingdomHours > 0)
+            if (since != null && k.isKing(p.getUUID()) && GuildConfig.general.soloKingdomMinutes > 0)
                 p.sendSystemMessage(message(k.name(), Math.max(0, since + limitMs() - System.currentTimeMillis())));
         });
     }
