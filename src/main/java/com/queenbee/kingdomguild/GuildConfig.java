@@ -147,6 +147,8 @@ public final class GuildConfig {
         public java.util.Map<String, Integer> rankExp = new java.util.LinkedHashMap<>(java.util.Map.of());
         public double guildExpShare = 0.10;
         public List<String> rewardBlacklist = new ArrayList<>(List.of("tensura:hihiirokane*"));
+        public String _huntBlacklistReadme = "Creatures that can't be hunted (not offered, not accepted). Entity ids; entries ending in * match by prefix, e.g. beyond_gacha_c:* for a whole mod.";
+        public List<String> huntBlacklist = new ArrayList<>(List.of("beyond_gacha_c:*"));
         public boolean postRequiresSameKingdom = true;
         public int maxPostedPerPlayer = 3;
         public int postsPerCycle = 3;             // after posting this many, a player waits postCooldownHours before posting again

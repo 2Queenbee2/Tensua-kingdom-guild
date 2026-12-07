@@ -66,6 +66,10 @@ public final class BountyService {
     /** Real creatures only: living entity types (they have attributes), not spells, projectiles or effects. */
     public static boolean isCreature(EntityType<?> t) {
         if (t == EntityType.PLAYER) return false;
+        String id = BuiltInRegistries.ENTITY_TYPE.getKey(t).toString();
+        for (String b : GuildConfig.bounties.huntBlacklist) {
+            if (b.endsWith("*") ? id.startsWith(b.substring(0, b.length() - 1)) : id.equals(b)) return false;
+        }
         try {
             @SuppressWarnings("unchecked")
             EntityType<? extends net.minecraft.world.entity.LivingEntity> lt = (EntityType<? extends net.minecraft.world.entity.LivingEntity>) t;
