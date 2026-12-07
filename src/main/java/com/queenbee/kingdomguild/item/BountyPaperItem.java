@@ -166,7 +166,7 @@ public class BountyPaperItem extends Item {
         return Component.translatableWithFallback(key, fallback).getString();
     }
 
-    private static String titleOf(ItemStack s) {
+    public static String titleOf(ItemStack s) {
         CompoundTag d = data(s);
         return ("HUNT".equals(d.getString("type")) ? "Hunt " : "Gather ") + d.getInt("amount") + "x " + targetName(d);
     }
