@@ -118,6 +118,22 @@ public final class GuildConfig {
         public java.util.Map<String, Long> coinValues = new java.util.LinkedHashMap<>();
         public long minRewardValue = 10;
         public double guildBonusPercent = 0.10;
+        public String _huntReadme = "Hunt pricing by mob strength (max health + 2x attack damage). Each tier: the mob's rank, the strongest mob it covers (maxStrength), "
+                + "the lowest reward per kill (minPerKill) and the market price per kill (fairPerKill), in bronze. A hunt must pay at least minPerKill x amount. "
+                + "Posters may pay more, but the guild's bonus is only worked out on the market price. rankTolerance: how many ranks the bounty may sit above or below the mob's rank. "
+                + "gatherMinShare: a gather bounty must pay at least this share of the items' market price.";
+        public List<HuntTier> huntTiers = new ArrayList<>(List.of(
+                new HuntTier("F", 25, 1, 3), new HuntTier("E", 50, 3, 6), new HuntTier("D", 100, 5, 12),
+                new HuntTier("C", 200, 15, 30), new HuntTier("B", 400, 40, 80), new HuntTier("A", 800, 100, 200),
+                new HuntTier("S", Integer.MAX_VALUE, 250, 600)));
+        public int rankTolerance = 1;
+        public double gatherMinShare = 0.5;
+
+        public static class HuntTier {
+            public String rank; public int maxStrength; public double minPerKill, fairPerKill;
+            public HuntTier() {}
+            HuntTier(String r, int s, double min, double fair) { rank = r; maxStrength = s; minPerKill = min; fairPerKill = fair; }
+        }
         public int boardHeight = 2;
         public int boardSectionWidth = 3;
         public String _timeReadme = "boardHours: how long a bounty stays on the board before it expires and the reward goes back to the poster's /bounty chest. "

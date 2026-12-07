@@ -173,8 +173,20 @@ public final class BountyService {
         }
         if (rewards.isEmpty()) { p.sendSystemMessage(red("Put at least one reward in the reward slots.")); return; }
         long value = coinValue(p, rewards);
-        if (value < GuildConfig.bounties.minRewardValue) {
-            p.sendSystemMessage(red("The reward must be worth at least " + coinText(GuildConfig.bounties.minRewardValue) + " (it's worth " + (value == 0 ? "nothing the guild can price" : "about " + coinText(value)) + "). Add coins or more valuable items."));
+        // the rank has to fit the mob: no "goblin, rank S" EXP farming, no dragons at rank F
+        if (t == BountyData.Type.HUNT) {
+            GuildConfig.Bounties.HuntTier tier = tierFor(BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(targetId)));
+            int diff = rankIndex(rank) - rankIndex(tier.rank);
+            int tol = Math.max(0, GuildConfig.bounties.rankTolerance);
+            if (Math.abs(diff) > tol) {
+                p.sendSystemMessage(red(targetName + " is a rank " + tier.rank + " creature, so its bounty must be rank " + rankSpan(tier.rank, tol) + "."));
+                return;
+            }
+        }
+        long minimum = Math.max(GuildConfig.bounties.minRewardValue, jobMinimum(t, targetId, amount));
+        if (value < minimum) {
+            p.sendSystemMessage(red("Too low: " + amount + "x " + targetName + " needs a reward worth at least " + coinText(minimum)
+                    + " (yours is worth " + (value == 0 ? "nothing the guild can price" : "about " + coinText(value)) + "). Add coins or more valuable items."));
             return;
         }
 
@@ -192,7 +204,7 @@ public final class BountyService {
         BountyPaperItem.setData(paper, d);
         for (int i = 0; i < menu.rewards.getContainerSize(); i++) menu.rewards.setItem(i, ItemStack.EMPTY);
         p.closeContainer();
-        long bonus = bonusValue(value);
+        long bonus = bonusValue(Math.min(value, marketCap(t, targetId, amount, value)));
         p.sendSystemMessage(green("Bounty written. Pin it on a guild's bounty board."
                 + (bonus > 0 ? " The guild adds a bonus of " + coinText(bonus) + " for whoever completes it." : "")));
     }
@@ -458,7 +470,7 @@ public final class BountyService {
         data.setDirty();
         int exp = GuildConfig.bounties.rankExp.getOrDefault(b.rank, 0);
         // the guild's bonus: a share of the reward's coin value, paid in coins on top
-        long bonus = bonusValue(coinValue(p, b.rewards));
+        long bonus = bonusFor(p, b);
         ListTag paid = b.rewards.copy();
         for (ItemStack c : coinStacks(bonus)) paid.add(c.save(p.registryAccess()));
         b.rewards = paid;
@@ -763,8 +775,63 @@ public final class BountyService {
         return parts.isEmpty() ? value + " bronze" : String.join(", ", parts);
     }
 
+    /** The guild's bonus for a bounty: a share of the reward, but never of more than the job's market price. */
+    public static long bonusFor(ServerPlayer p, BountyData.Bounty b) {
+        long value = coinValue(p, b.rewards);
+        return bonusValue(Math.min(value, marketCap(b.type, b.target, b.amount, value)));
+    }
+
+    /** Market price of the job, or the reward itself if the guild can't price it. */
+    private static long marketCap(BountyData.Type t, String target, int amount, long fallback) {
+        long m = jobMarket(t, target, amount);
+        return m < 0 ? fallback : m;
+    }
+
+    /** Strength tier of a mob: max health + 2x attack damage against the hunt tiers. */
+    public static GuildConfig.Bounties.HuntTier tierFor(EntityType<?> type) {
+        double strength = 20;
+        try {
+            @SuppressWarnings("unchecked")
+            var sup = net.minecraft.world.entity.ai.attributes.DefaultAttributes.getSupplier((EntityType<? extends net.minecraft.world.entity.LivingEntity>) type);
+            strength = sup.getValue(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+            if (sup.hasAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE))
+                strength += 2 * sup.getValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+        } catch (Throwable ignored) {}
+        List<GuildConfig.Bounties.HuntTier> tiers = GuildConfig.bounties.huntTiers;
+        for (GuildConfig.Bounties.HuntTier tier : tiers) if (strength <= tier.maxStrength) return tier;
+        return tiers.get(tiers.size() - 1);
+    }
+
+    private static String rankSpan(String rank, int tol) {
+        int i = rankIndex(rank);
+        int lo = Math.max(0, i - tol), hi = Math.min(POST_RANKS.size() - 1, i + tol);
+        return lo == hi ? POST_RANKS.get(lo) : POST_RANKS.get(lo) + " to " + POST_RANKS.get(hi);
+    }
+
+    /** Lowest acceptable reward for the job, in bronze (0 = only the general minimum applies). */
+    public static long jobMinimum(BountyData.Type t, String target, int amount) {
+        if (t == BountyData.Type.HUNT) {
+            GuildConfig.Bounties.HuntTier tier = tierFor(BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(target)));
+            return (long) Math.ceil(tier.minPerKill * amount);
+        }
+        double each = itemValue(new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(target))));
+        return each <= 0 ? 0 : (long) Math.ceil(each * amount * GuildConfig.bounties.gatherMinShare);
+    }
+
+    /** Market price of the job in bronze, or -1 if the guild can't price it. */
+    public static long jobMarket(BountyData.Type t, String target, int amount) {
+        try {
+            if (t == BountyData.Type.HUNT) {
+                GuildConfig.Bounties.HuntTier tier = tierFor(BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(target)));
+                return (long) Math.floor(tier.fairPerKill * amount);
+            }
+            double each = itemValue(new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(target))));
+            return each <= 0 ? -1 : (long) Math.floor(each * amount);
+        } catch (Throwable e) { return -1; }
+    }
+
     private static String rewardWithBonus(ServerPlayer p, BountyData.Bounty b) {
-        long bonus = bonusValue(coinValue(p, b.rewards));
+        long bonus = bonusFor(p, b);
         return bonus > 0 ? b.rewardText + " (+" + coinText(bonus) + " guild bonus)" : b.rewardText;
     }
 
