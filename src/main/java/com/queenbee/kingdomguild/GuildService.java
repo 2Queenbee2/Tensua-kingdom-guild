@@ -322,17 +322,17 @@ public final class GuildService {
 
     /** Joins a guild at its receptionist. Issues the license (card) on first join. */
     /** Guilds the player would have to give up to join g (empty = a plain join). */
-    public static List<GuildData.Guild> transferFrom(ServerPlayer p, GuildData.Guild g) {
-        List<GuildData.Guild> cur = new ArrayList<>(GuildData.get(p.server).guildsOf(p.getUUID()));
+    public static java.util.List<GuildData.Guild> transferFrom(ServerPlayer p, GuildData.Guild g) {
+        java.util.List<GuildData.Guild> cur = new java.util.ArrayList<>(GuildData.get(p.server).guildsOf(p.getUUID()));
         cur.removeIf(x -> x.id.equals(g.id));
-        return GuildConfig.general.maxGuildsPerPlayer <= 1 || cur.size() >= GuildConfig.general.maxGuildsPerPlayer ? cur : List.of();
+        return GuildConfig.general.maxGuildsPerPlayer <= 1 || cur.size() >= GuildConfig.general.maxGuildsPerPlayer ? cur : java.util.List.of();
     }
 
     /** Why the player can't join/transfer into g right now (null = they can), and how long is left. */
     public static String joinBlock(ServerPlayer p, GuildData.Guild g, long[] waitOut) {
         GuildData.Member m = GuildData.get(p.server).member(p.getUUID());
         long now = System.currentTimeMillis();
-        List<GuildData.Guild> from = transferFrom(p, g);
+        java.util.List<GuildData.Guild> from = transferFrom(p, g);
         if (!from.isEmpty()) {
             for (GuildData.Guild o : from)
                 if (p.getUUID().equals(o.master)) return "You lead " + o.name + ". Hand it over with /guild transfer before moving to another guild.";
@@ -361,7 +361,7 @@ public final class GuildService {
         long[] wait = {0};
         String block = joinBlock(p, g, wait);
         if (block != null) { p.sendSystemMessage(Component.literal(block).withStyle(ChatFormatting.RED)); return; }
-        List<GuildData.Guild> from = transferFrom(p, g);
+        java.util.List<GuildData.Guild> from = transferFrom(p, g);
         boolean transfer = !from.isEmpty();
         if (!transfer && data.guildsOf(p.getUUID()).size() >= GuildConfig.general.maxGuildsPerPlayer) {
             p.sendSystemMessage(Component.literal("You can be in at most " + GuildConfig.general.maxGuildsPerPlayer + " guilds. Leave one first.").withStyle(ChatFormatting.RED));
