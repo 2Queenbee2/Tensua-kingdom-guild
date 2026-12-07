@@ -136,7 +136,8 @@ public final class GuildEvents {
                 trialLabel(sp),
                 g.members.contains(sp.getUUID()) ? "" : GuildService.transferFrom(sp, g).stream().map(x -> x.name).findFirst().orElse(""),
                 GuildService.transferCostText(),
-                g.members.contains(sp.getUUID()) ? "" : java.util.Objects.requireNonNullElse(GuildService.joinBlock(sp, g, new long[1]), "")));
+                g.members.contains(sp.getUUID()) ? "" : java.util.Objects.requireNonNullElse(GuildService.joinBlock(sp, g, new long[1]), ""),
+                g.members.contains(sp.getUUID()) ? Dues.buttonText(sp) : ""));
     }
 
     // ---------- soulbound card ----------
@@ -224,6 +225,7 @@ public final class GuildEvents {
             GuildService.updateCards(sp);
             returnPendingCard(sp);
             KingdomWatch.onLogin(sp);
+            Dues.onLogin(sp);
         }
     }
 
@@ -240,6 +242,7 @@ public final class GuildEvents {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post e) {
         if (++tick % 400 == 0) KingdomWatch.tick(e.getServer());
+        if (tick % 1200 == 0) Dues.tick(e.getServer());
         if (tick % 100 != 0) return;
         for (ServerPlayer sp : e.getServer().getPlayerList().getPlayers()) {
             returnPendingCard(sp);

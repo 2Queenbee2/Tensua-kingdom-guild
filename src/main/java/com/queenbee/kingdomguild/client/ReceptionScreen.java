@@ -68,6 +68,7 @@ public class ReceptionScreen extends Screen {
         }
         if (d.isMember() && !d.isMaster()) leftCol.add(btn("Leave " + d.guild(), ReceptionActionPayload.LEAVE));
         if (!d.trial().isEmpty()) leftCol.add(btn("\u2694 " + d.trial(), ReceptionActionPayload.OPEN_TRIAL));
+        if (!d.dues().isEmpty()) leftCol.add(0, btn(d.dues(), ReceptionActionPayload.PAY_DUES));
 
         // ---- bounty + party column ----
         if (d.licensed()) {

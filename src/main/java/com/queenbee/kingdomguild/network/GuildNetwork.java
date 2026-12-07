@@ -67,6 +67,7 @@ public final class GuildNetwork {
                         case ReceptionActionPayload.PARTY_DISBAND -> com.queenbee.kingdomguild.PartyCommands.disband(sp);
                         case ReceptionActionPayload.START_TRIAL -> com.queenbee.kingdomguild.TrialService.start(sp);
                         case ReceptionActionPayload.OPEN_TRIAL -> com.queenbee.kingdomguild.TrialService.openScreen(sp, GuildEvents.lastNpcName(sp));
+                        case ReceptionActionPayload.PAY_DUES -> com.queenbee.kingdomguild.Dues.pay(sp, g);
                         case ReceptionActionPayload.SET_MAIN -> {
                             if (g.members.contains(sp.getUUID())) {
                                 data.member(sp.getUUID()).mainGuild = g.id;

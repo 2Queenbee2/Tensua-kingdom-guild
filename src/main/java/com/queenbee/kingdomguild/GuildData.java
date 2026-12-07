@@ -33,6 +33,8 @@ public class GuildData extends SavedData {
         public UUID sponsoredBy;        // a King/Lord sponsored them to found one guild
         public UUID sponsorKingdom;
         public long lastJoin;           // when they last joined/transferred into a guild
+        public long duesPaidUntil;      // weekly guild dues are covered until this time
+        public boolean duesWarned;
         public long lastLeave;          // when they last left a guild
 
         CompoundTag save() {
@@ -50,6 +52,7 @@ public class GuildData extends SavedData {
             if (sponsoredBy != null) t.putUUID("sponsoredBy", sponsoredBy);
             if (sponsorKingdom != null) t.putUUID("sponsorKingdom", sponsorKingdom);
             t.putLong("lastJoin", lastJoin);
+            t.putLong("duesPaidUntil", duesPaidUntil);
             t.putLong("lastLeave", lastLeave);
             return t;
         }
@@ -68,6 +71,7 @@ public class GuildData extends SavedData {
             if (t.hasUUID("sponsoredBy")) m.sponsoredBy = t.getUUID("sponsoredBy");
             if (t.hasUUID("sponsorKingdom")) m.sponsorKingdom = t.getUUID("sponsorKingdom");
             m.lastJoin = t.getLong("lastJoin");
+            m.duesPaidUntil = t.getLong("duesPaidUntil");
             m.lastLeave = t.getLong("lastLeave");
             return m;
         }

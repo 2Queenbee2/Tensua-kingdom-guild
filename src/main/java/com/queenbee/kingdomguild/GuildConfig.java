@@ -40,6 +40,12 @@ public final class GuildConfig {
         public Fee transferFee = new Fee("tensura:bronze_coin", 50);     // "asset transfer fee" when moving from one guild to another (on top of joinFee)
         public int transferLockHours = 24;       // after joining or transferring, how long before they may transfer again
         public int rejoinWaitHours = 24;         // after leaving a guild, how long before they may join any guild
+        public String _duesReadme = "Weekly guild dues per adventurer, by rank, in bronze. Paid at a receptionist; it goes into the guild's kingdom vault "
+                + "(guilds with no kingdom just take it out of circulation). Unpaid: no bounty board access; after duesKickWeeks unpaid weeks they're removed from the guild.";
+        public boolean duesEnabled = true;
+        public int duesIntervalDays = 7;
+        public int duesKickWeeks = 3;
+        public Map<String, Long> duesByRank = new LinkedHashMap<>(Map.of("F", 10L, "E", 20L, "D", 30L, "C", 45L, "B", 60L, "A", 80L, "S", 100L, "SS", 100L, "SSS", 100L));
         public int soloKingdomMinutes = 4320;    // a kingdom down to just its King must gain a member within this many minutes (72 h) or it disbands (0 = off)
         public List<String> soloKingdomExempt = new ArrayList<>();   // kingdom names never auto-disbanded (staff kingdoms)
         public int activeDays = 14;              // players seen within this many days count as active

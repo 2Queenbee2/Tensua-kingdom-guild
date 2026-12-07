@@ -290,6 +290,7 @@ public final class BountyService {
         GuildData.Guild g = gd.guild(board.guild);
         if (g == null) { p.sendSystemMessage(red("This board's guild no longer exists.")); return; }
         if (com.queenbee.kingdomguild.KingdomWatch.suspended(p.server, g)) { p.sendSystemMessage(red(g.name + " is suspended until its kingdom pays its tax debt.")); return; }
+        if (com.queenbee.kingdomguild.Dues.overdue(p)) { p.sendSystemMessage(red(com.queenbee.kingdomguild.Dues.overdueMessage(p))); return; }
         if (GuildConfig.bounties.postRequiresSameKingdom && g.kingdom != null) {
             Optional<KingdomsBridge.KingdomInfo> k = KingdomsBridge.of(p.getUUID());
             if (k.isEmpty() || !k.get().id().equals(g.kingdom)) { p.sendSystemMessage(red("Only members of this guild's kingdom can post bounties here.")); return; }
@@ -347,6 +348,7 @@ public final class BountyService {
     public static void openBoard(ServerPlayer p, BountyData.Board board) {
         GuildData.Guild g = GuildData.get(p.server).guild(board.guild);
         if (com.queenbee.kingdomguild.KingdomWatch.suspended(p.server, g)) { p.sendSystemMessage(red(g.name + " is suspended until its kingdom pays its tax debt.")); return; }
+        if (com.queenbee.kingdomguild.Dues.overdue(p)) { p.sendSystemMessage(red(com.queenbee.kingdomguild.Dues.overdueMessage(p))); return; }
         BountyData data = BountyData.get(p.server);
         List<OpenBoardPayload.Entry> entries = new ArrayList<>();
         for (BountyData.Bounty b : data.onBoard(board.id)) {
@@ -376,6 +378,7 @@ public final class BountyService {
         BountyData.Bounty b = data.bounties.get(bountyId);
         if (b == null || b.state != BountyData.State.OPEN || !boardId.equals(b.board)) { p.sendSystemMessage(red("That bounty is no longer on the board.")); return; }
         if (!GuildService.isMember(p.getUUID(), p.server)) { p.sendSystemMessage(red("You need a guild license to take bounties.")); return; }
+        if (com.queenbee.kingdomguild.Dues.overdue(p)) { p.sendSystemMessage(red(com.queenbee.kingdomguild.Dues.overdueMessage(p))); return; }
         if (p.getUUID().equals(b.poster) && !SELF_TAKE) { p.sendSystemMessage(red("You can't take your own bounty. Withdraw it instead.")); return; }
         GuildData.Guild g = GuildData.get(p.server).guild(b.guild);
         GuildData.Party party = null;

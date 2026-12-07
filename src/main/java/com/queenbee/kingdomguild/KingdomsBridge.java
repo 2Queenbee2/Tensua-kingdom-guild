@@ -120,6 +120,17 @@ public final class KingdomsBridge {
         return setVaultCoins(server, kingdomId, out);
     }
 
+    /** Adds this much (in bronze) to a kingdom's vault, as the biggest coins possible. */
+    public static boolean vaultAdd(net.minecraft.server.MinecraftServer server, UUID kingdomId, long bronze) {
+        if (bronze <= 0) return true;
+        long total = vaultBronze(kingdomId);
+        if (total < 0) return false;
+        long rest = total + bronze;
+        long[] out = new long[4];
+        for (int i = 3; i >= 0; i--) { long cv = coinValue(i); out[i] = rest / cv; rest -= out[i] * cv; }
+        return setVaultCoins(server, kingdomId, out);
+    }
+
     /** Empties a kingdom's vault and returns its coins as item stacks. */
     public static java.util.List<net.minecraft.world.item.ItemStack> vaultEmpty(net.minecraft.server.MinecraftServer server, UUID kingdomId) {
         java.util.List<net.minecraft.world.item.ItemStack> out = new java.util.ArrayList<>();
