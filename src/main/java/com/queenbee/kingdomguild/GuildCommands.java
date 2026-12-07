@@ -135,6 +135,15 @@ public final class GuildCommands {
                     c.getSource().sendSuccess(() -> out, false);
                     return 1;
                 })));
+        admin.then(Commands.literal("postreset").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
+            ServerPlayer rp = EntityArgument.getPlayer(c, "player");
+            com.queenbee.kingdomguild.bounty.BountyData bd = com.queenbee.kingdomguild.bounty.BountyData.get(rp.server);
+            bd.postCooldown.remove(rp.getUUID());
+            bd.postCount.remove(rp.getUUID());
+            bd.setDirty();
+            c.getSource().sendSuccess(() -> Component.literal("Reset " + rp.getGameProfile().getName() + "'s bounty posting wait."), true);
+            return 1;
+        })));
         admin.then(Commands.literal("create").then(Commands.argument("name", StringArgumentType.greedyString()).executes(c -> {
             GuildData data = GuildData.get(c.getSource().getServer());
             String name = StringArgumentType.getString(c, "name").trim();

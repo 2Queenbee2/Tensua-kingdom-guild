@@ -165,6 +165,9 @@ public class BountyData extends SavedData {
     public final Map<UUID, ListTag> deliveries = new HashMap<>();
     /** Each player's bounty chest contents (/bounty chest). */
     public final Map<UUID, ListTag> chests = new HashMap<>();
+    /** Posting cycle per player: how many posted this cycle, and when they may post again after using them up. */
+    public final Map<UUID, int[]> postCount = new HashMap<>();
+    public final Map<UUID, Long> postCooldown = new HashMap<>();
 
     public static BountyData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -236,6 +239,15 @@ public class BountyData extends SavedData {
         for (String k : ch.getAllKeys()) {
             try { d.chests.put(UUID.fromString(k), ch.getList(k, Tag.TAG_COMPOUND)); } catch (Exception ignored) {}
         }
+        CompoundTag pc = tag.getCompound("postCycle");
+        for (String k : pc.getAllKeys()) {
+            try {
+                CompoundTag x = pc.getCompound(k);
+                UUID u = UUID.fromString(k);
+                d.postCount.put(u, new int[]{x.getInt("n")});
+                if (x.getLong("until") > 0) d.postCooldown.put(u, x.getLong("until"));
+            } catch (Exception ignored) {}
+        }
         return d;
     }
 
@@ -253,6 +265,16 @@ public class BountyData extends SavedData {
         CompoundTag ch = new CompoundTag();
         chests.forEach((k, v) -> { if (!v.isEmpty()) ch.put(k.toString(), v); });
         tag.put("chests", ch);
+        CompoundTag pc = new CompoundTag();
+        java.util.Set<UUID> who = new java.util.HashSet<>(postCount.keySet());
+        who.addAll(postCooldown.keySet());
+        for (UUID u : who) {
+            CompoundTag x = new CompoundTag();
+            x.putInt("n", postCount.getOrDefault(u, new int[]{0})[0]);
+            x.putLong("until", postCooldown.getOrDefault(u, 0L));
+            pc.put(u.toString(), x);
+        }
+        tag.put("postCycle", pc);
         return tag;
     }
 }

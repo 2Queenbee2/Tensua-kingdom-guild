@@ -110,6 +110,8 @@ public final class GuildConfig {
         public List<String> rewardBlacklist = new ArrayList<>(List.of("tensura:hihiirokane*"));
         public boolean postRequiresSameKingdom = true;
         public int maxPostedPerPlayer = 3;
+        public int postsPerCycle = 3;             // after posting this many, a player waits postCooldownHours before posting again
+        public int postCooldownHours = 24;
         public int maxActivePerPlayer = 3;
         public int maxAmount = 256;
         public int minAmount = 10;                // no "kill 1 zombie" / "bring 1 apple" bounties
