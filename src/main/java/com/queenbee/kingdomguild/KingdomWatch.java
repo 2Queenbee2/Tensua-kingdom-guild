@@ -22,11 +22,15 @@ public final class KingdomWatch {
 
     /** Every minute. */
     public static void tick(MinecraftServer server) {
-        if (GuildConfig.general.soloKingdomMinutes <= 0 || !KingdomsBridge.available()) return;
+        if (!KingdomsBridge.available()) return;
+        java.util.List<KingdomsBridge.Summary> kingdoms = KingdomsBridge.all();
+        growth(server, kingdoms);
+        collectDebt(server, kingdoms);
+        if (GuildConfig.general.soloKingdomMinutes <= 0) return;
         GuildData data = GuildData.get(server);
         long now = System.currentTimeMillis();
         Set<UUID> alive = new HashSet<>();
-        for (KingdomsBridge.Summary k : KingdomsBridge.all()) {
+        for (KingdomsBridge.Summary k : kingdoms) {
             alive.add(k.id());
             boolean exempt = GuildConfig.general.soloKingdomExempt.stream().anyMatch(n -> n.equalsIgnoreCase(k.name()));
             if (k.members() > 1 || exempt) {
@@ -97,6 +101,108 @@ public final class KingdomWatch {
             if (active >= step && step >= bestStep) { bestStep = step; need = e.getValue(); }
         }
         return need;
+    }
+
+    // ---------- kingdom growth & tax (off until /guildadmin kingdomgrowth on) ----------
+
+    /** Members the kingdom should have at its age (0 = none required yet). */
+    public static int requiredMembers(GuildData data, UUID kingdom) {
+        Long born = data.kingdomBorn.get(kingdom);
+        if (born == null) return 0;
+        long ageDays = (System.currentTimeMillis() - born) / 86_400_000L;
+        int need = 0;
+        for (GuildConfig.General.Milestone ms : GuildConfig.general.growthMilestones) if (ageDays >= ms.days) need = Math.max(need, ms.members);
+        return need;
+    }
+
+    public static boolean inDebt(MinecraftServer server, UUID kingdom) {
+        return kingdom != null && GuildConfig.general.growthEnabled && GuildData.get(server).kingdomDebt.getOrDefault(kingdom, 0L) > 0;
+    }
+
+    /** True if this guild is suspended because its kingdom owes tax. */
+    public static boolean suspended(MinecraftServer server, GuildData.Guild g) {
+        return g != null && inDebt(server, g.kingdom);
+    }
+
+    static void growth(MinecraftServer server, java.util.List<KingdomsBridge.Summary> kingdoms) {
+        GuildData data = GuildData.get(server);
+        long now = System.currentTimeMillis();
+        for (KingdomsBridge.Summary k : kingdoms) {
+            if (data.kingdomBorn.putIfAbsent(k.id(), now) == null) data.setDirty();
+            if (!GuildConfig.general.growthEnabled) continue;
+            if (GuildConfig.general.soloKingdomExempt.stream().anyMatch(n -> n.equalsIgnoreCase(k.name()))) continue;
+            int need = requiredMembers(data, k.id());
+            int missing = Math.max(0, need - k.members());
+            long debt = data.kingdomDebt.getOrDefault(k.id(), 0L);
+            if (missing == 0 && debt == 0) { if (data.kingdomNextTax.remove(k.id()) != null) data.setDirty(); continue; }
+            Long next = data.kingdomNextTax.get(k.id());
+            long interval = Math.max(1, GuildConfig.general.taxIntervalDays) * 86_400_000L;
+            if (next == null) {   // first notice: a day to recruit before the first tax
+                data.kingdomNextTax.put(k.id(), now + 86_400_000L);
+                data.setDirty();
+                tell(server, k, "Your kingdom " + k.name() + " should have " + need + " members by now (it has " + k.members() + "). "
+                        + "Recruit within 1 day or the vault pays " + coins(missing * GuildConfig.general.taxPerMissingMember) + " in kingdom tax every " + GuildConfig.general.taxIntervalDays + " days.", ChatFormatting.GOLD);
+                continue;
+            }
+            if (now < next) continue;
+            long due = missing * GuildConfig.general.taxPerMissingMember + debt;
+            long have = Math.max(0, KingdomsBridge.vaultBronze(k.id()));
+            long paid = Math.min(have, due);
+            if (paid > 0 && !KingdomsBridge.vaultTake(server, k.id(), paid)) paid = 0;
+            long left = due - paid;
+            if (left > 0) data.kingdomDebt.put(k.id(), left); else data.kingdomDebt.remove(k.id());
+            data.kingdomNextTax.put(k.id(), now + interval);
+            data.setDirty();
+            KingdomGuild.LOG.info("Kingdom tax {}: due {}, paid {}, debt {}", k.name(), due, paid, left);
+            if (left > 0) tell(server, k, "Kingdom tax: " + k.name() + "'s vault paid " + coins(paid) + " of " + coins(due) + ". It now owes " + coins(left)
+                    + ": its guilds are suspended and it can't claim territory or buy land until the debt is paid. Put coins in the vault.", ChatFormatting.RED);
+            else tell(server, k, "Kingdom tax: " + coins(paid) + " was taken from " + k.name() + "'s vault (" + missing + " member(s) short of " + need + ").", ChatFormatting.GOLD);
+        }
+    }
+
+    private static String coins(long bronze) { return com.queenbee.kingdomguild.bounty.BountyService.coinText(bronze); }
+
+    private static void tell(MinecraftServer server, KingdomsBridge.Summary k, String msg, ChatFormatting color) {
+        ServerPlayer king = k.leader() == null ? null : server.getPlayerList().getPlayer(k.leader());
+        if (king != null) king.sendSystemMessage(Component.literal(msg).withStyle(color));
+    }
+
+    /** Debt can be paid off early: checked whenever the tick runs, takes what the vault holds. */
+    static void collectDebt(MinecraftServer server, java.util.List<KingdomsBridge.Summary> kingdoms) {
+        if (!GuildConfig.general.growthEnabled) return;
+        GuildData data = GuildData.get(server);
+        for (KingdomsBridge.Summary k : kingdoms) {
+            long debt = data.kingdomDebt.getOrDefault(k.id(), 0L);
+            if (debt <= 0) continue;
+            long have = Math.max(0, KingdomsBridge.vaultBronze(k.id()));
+            if (have <= 0) continue;
+            long pay = Math.min(have, debt);
+            if (!KingdomsBridge.vaultTake(server, k.id(), pay)) continue;
+            if (debt - pay > 0) data.kingdomDebt.put(k.id(), debt - pay);
+            else {
+                data.kingdomDebt.remove(k.id());
+                tell(server, k, k.name() + "'s tax debt is paid. Its guilds are open again.", ChatFormatting.GREEN);
+            }
+            data.setDirty();
+        }
+    }
+
+    /** In-debt kingdoms can't claim territory or buy land. */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onCommand(net.neoforged.neoforge.event.CommandEvent e) {
+        if (!GuildConfig.general.growthEnabled) return;
+        if (!(e.getParseResults().getContext().getSource().getEntity() instanceof ServerPlayer p)) return;
+        String input = e.getParseResults().getReader().getString().trim().toLowerCase(java.util.Locale.ROOT);
+        if (input.startsWith("/")) input = input.substring(1);
+        String in = input;
+        if (GuildConfig.general.debtBlockedCommands.stream().noneMatch(c -> in.startsWith(c.toLowerCase(java.util.Locale.ROOT)))) return;
+        KingdomsBridge.of(p.getUUID()).ifPresent(k -> {
+            if (inDebt(p.server, k.id())) {
+                e.setCanceled(true);
+                p.sendSystemMessage(Component.literal(k.name() + " owes " + coins(GuildData.get(p.server).kingdomDebt.getOrDefault(k.id(), 0L))
+                        + " in kingdom tax. Pay it into the vault before claiming territory or buying land.").withStyle(ChatFormatting.RED));
+            }
+        });
     }
 
     private KingdomWatch() {}

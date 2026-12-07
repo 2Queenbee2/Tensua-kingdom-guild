@@ -110,6 +110,10 @@ public final class GuildEvents {
     }
 
     public static void openReception(ServerPlayer sp, Entity npc, GuildData.Guild g) {
+        if (KingdomWatch.suspended(sp.server, g)) {
+            sp.sendSystemMessage(Component.literal(npc.getName().getString() + ": I'm sorry, " + g.name + " is suspended until its kingdom pays its tax debt.").withStyle(ChatFormatting.RED));
+            return;
+        }
         lastReception.put(sp.getUUID(), new Visit(g.id, System.currentTimeMillis(), npc.getName().getString()));
         GuildData data = GuildData.get(sp.server);
         GuildData.Member m = data.peek(sp.getUUID());

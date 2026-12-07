@@ -175,6 +175,10 @@ public class GuildData extends SavedData {
     public final Map<UUID, Long> soloKingdoms = new HashMap<>();
     /** Last login per player, to count active players. */
     public final Map<UUID, Long> lastSeen = new HashMap<>();
+    /** Kingdom growth: first seen, tax debt (bronze) and next tax time per kingdom. */
+    public final Map<UUID, Long> kingdomBorn = new HashMap<>();
+    public final Map<UUID, Long> kingdomDebt = new HashMap<>();
+    public final Map<UUID, Long> kingdomNextTax = new HashMap<>();
 
     public Party partyByName(String name) {
         for (Party p : parties.values()) if (p.name.equalsIgnoreCase(name.trim())) return p;
@@ -235,6 +239,11 @@ public class GuildData extends SavedData {
         }
         CompoundTag sk = tag.getCompound("soloKingdoms");
         for (String k : sk.getAllKeys()) try { d.soloKingdoms.put(UUID.fromString(k), sk.getLong(k)); } catch (Exception ignored) {}
+        for (String key : new String[]{"kingdomBorn", "kingdomDebt", "kingdomNextTax"}) {
+            CompoundTag c = tag.getCompound(key);
+            Map<UUID, Long> target = key.equals("kingdomBorn") ? d.kingdomBorn : key.equals("kingdomDebt") ? d.kingdomDebt : d.kingdomNextTax;
+            for (String k : c.getAllKeys()) try { target.put(UUID.fromString(k), c.getLong(k)); } catch (Exception ignored) {}
+        }
         CompoundTag ls = tag.getCompound("lastSeen");
         for (String k : ls.getAllKeys()) try { d.lastSeen.put(UUID.fromString(k), ls.getLong(k)); } catch (Exception ignored) {}
         return d;
@@ -257,6 +266,9 @@ public class GuildData extends SavedData {
         CompoundTag ls = new CompoundTag();
         lastSeen.forEach((k, v) -> ls.putLong(k.toString(), v));
         tag.put("lastSeen", ls);
+        CompoundTag kb = new CompoundTag(); kingdomBorn.forEach((k, v) -> kb.putLong(k.toString(), v)); tag.put("kingdomBorn", kb);
+        CompoundTag kd = new CompoundTag(); kingdomDebt.forEach((k, v) -> kd.putLong(k.toString(), v)); tag.put("kingdomDebt", kd);
+        CompoundTag kn = new CompoundTag(); kingdomNextTax.forEach((k, v) -> kn.putLong(k.toString(), v)); tag.put("kingdomNextTax", kn);
         return tag;
     }
 }

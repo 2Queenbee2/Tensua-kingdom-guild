@@ -68,6 +68,39 @@ public final class KingdomsBridge {
         return 0;
     }
 
+    /** Coins in a kingdom's vault, in bronze (-1 if unknown). */
+    public static long vaultBronze(UUID kingdomId) {
+        Object v = vault(kingdomId);
+        if (v == null) return -1;
+        try { return (long) v.getClass().getMethod("getTotalBronzeValue").invoke(v); } catch (Throwable t) { return -1; }
+    }
+
+    /** Takes coins from a kingdom's vault. */
+    public static boolean vaultTake(net.minecraft.server.MinecraftServer server, UUID kingdomId, long bronze) {
+        Object v = vault(kingdomId);
+        if (v == null || bronze <= 0) return bronze <= 0;
+        try {
+            boolean ok = (boolean) v.getClass().getMethod("deductBronzeValue", long.class).invoke(v, bronze);
+            try {
+                Object sd = Class.forName("com.kingdoms.data.KingdomSavedData").getMethod("get", net.minecraft.server.MinecraftServer.class).invoke(null, server);
+                sd.getClass().getMethod("markDirtyAndSave").invoke(sd);
+            } catch (Throwable ignored) {}
+            return ok;
+        } catch (Throwable t) {
+            KingdomGuild.LOG.warn("Couldn't take tax from kingdom {}: {}", kingdomId, t.toString());
+            return false;
+        }
+    }
+
+    private static Object vault(UUID kingdomId) {
+        if (!init()) return null;
+        try {
+            Object m = getInstance.invoke(null);
+            Optional<?> k = (Optional<?>) m.getClass().getMethod("getKingdom", UUID.class).invoke(m, kingdomId);
+            return k.isEmpty() ? null : k.get().getClass().getMethod("getVault").invoke(k.get());
+        } catch (Throwable t) { return null; }
+    }
+
     /** Disbands a kingdom through Tensura Kingdoms' own disband. */
     public static boolean disband(UUID kingdomId) {
         if (!init()) return false;

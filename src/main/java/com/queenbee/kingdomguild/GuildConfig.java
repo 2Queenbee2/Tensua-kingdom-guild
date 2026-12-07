@@ -41,6 +41,20 @@ public final class GuildConfig {
         public int soloKingdomMinutes = 4320;    // a kingdom down to just its King must gain a member within this many minutes (72 h) or it disbands (0 = off)
         public List<String> soloKingdomExempt = new ArrayList<>();   // kingdom names never auto-disbanded (staff kingdoms)
         public int activeDays = 14;              // players seen within this many days count as active
+        public String _growthReadme = "Kingdom growth (off until /guildadmin kingdomgrowth on): each kingdom must reach growthMilestones members by the given age in days. "
+                + "Short of it, the kingdom vault pays taxPerMissingMember (in bronze) every taxIntervalDays for each missing member. "
+                + "What the vault can't cover becomes debt: while in debt the kingdom's guilds are suspended and it can't claim territory or buy land.";
+        public boolean growthEnabled = false;
+        public List<Milestone> growthMilestones = new ArrayList<>(List.of(new Milestone(14, 5), new Milestone(28, 10), new Milestone(56, 15)));
+        public long taxPerMissingMember = 5000;  // 50 silver
+        public int taxIntervalDays = 7;
+        public List<String> debtBlockedCommands = new ArrayList<>(List.of("kingdom claim", "flanrent claim"));
+
+        public static class Milestone {
+            public int days, members;
+            public Milestone() {}
+            Milestone(int d, int m) { days = d; members = m; }
+        }
         public String _foundReadme = "To found a guild the founder's kingdom needs members: 2 under 20 active players, 3 from 20, 5 from 40 (foundMembersSteps: activePlayers=members).";
         public java.util.Map<String, Integer> foundMembersSteps = new java.util.LinkedHashMap<>(java.util.Map.of("0", 2, "20", 3, "40", 5));
         public int maxGuildsLedPerPlayer = 1;
@@ -328,6 +342,10 @@ public final class GuildConfig {
             KingdomGuild.LOG.error("Could not read {} - using defaults", p, e);
         }
         return fallback;
+    }
+
+    public static void saveGeneral() {
+        try { write(dir().resolve("general.json"), general); } catch (Exception e) { KingdomGuild.LOG.error("Could not save general.json", e); }
     }
 
     public static void saveTrials() {

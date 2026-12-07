@@ -135,6 +135,35 @@ public final class GuildCommands {
                     c.getSource().sendSuccess(() -> out, false);
                     return 1;
                 })));
+        admin.then(Commands.literal("kingdomgrowth")
+                .then(Commands.literal("on").executes(c -> { GuildConfig.general.growthEnabled = true; GuildConfig.saveGeneral();
+                    c.getSource().sendSuccess(() -> Component.literal("Kingdom growth milestones and tax are ON. Kingdom ages count from when each kingdom was first seen."), true); return 1; }))
+                .then(Commands.literal("off").executes(c -> { GuildConfig.general.growthEnabled = false; GuildConfig.saveGeneral();
+                    c.getSource().sendSuccess(() -> Component.literal("Kingdom growth milestones and tax are OFF (debts are kept but not enforced)."), true); return 1; }))
+                .then(Commands.literal("status").executes(c -> {
+                    GuildData gd = GuildData.get(c.getSource().getServer());
+                    MutableComponent out = Component.literal("== Kingdom growth: " + (GuildConfig.general.growthEnabled ? "ON" : "OFF") + " ==").withStyle(ChatFormatting.GOLD);
+                    for (KingdomsBridge.Summary k : KingdomsBridge.all()) {
+                        Long born = gd.kingdomBorn.get(k.id());
+                        long age = born == null ? 0 : (System.currentTimeMillis() - born) / 86_400_000L;
+                        long debt = gd.kingdomDebt.getOrDefault(k.id(), 0L);
+                        out.append(Component.literal("\n" + k.name() + ": " + k.members() + " members, " + age + " days old, needs " + KingdomWatch.requiredMembers(gd, k.id())
+                                + (debt > 0 ? ", owes " + com.queenbee.kingdomguild.bounty.BountyService.coinText(debt) : "")).withStyle(debt > 0 ? ChatFormatting.RED : ChatFormatting.GRAY));
+                    }
+                    c.getSource().sendSuccess(() -> out, false);
+                    return 1;
+                }))
+                .then(Commands.literal("cleardebt").then(Commands.argument("kingdom", StringArgumentType.greedyString()).executes(c -> {
+                    String name = StringArgumentType.getString(c, "kingdom");
+                    GuildData gd = GuildData.get(c.getSource().getServer());
+                    for (KingdomsBridge.Summary k : KingdomsBridge.all()) if (k.name().equalsIgnoreCase(name)) {
+                        gd.kingdomDebt.remove(k.id()); gd.kingdomNextTax.remove(k.id()); gd.setDirty();
+                        c.getSource().sendSuccess(() -> Component.literal("Cleared " + k.name() + "'s tax debt."), true);
+                        return 1;
+                    }
+                    c.getSource().sendFailure(Component.literal("No kingdom called " + name + "."));
+                    return 0;
+                }))));
         admin.then(Commands.literal("bypass").executes(c -> {
             ServerPlayer bp = c.getSource().getPlayerOrException();
             boolean on = GuildService.BYPASS.add(bp.getUUID());
