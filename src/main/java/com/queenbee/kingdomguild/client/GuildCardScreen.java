@@ -114,8 +114,8 @@ public class GuildCardScreen extends Screen {
 
     /** A two-part plaque: a gold "PARTY" tab and a crimson ribbon with the party name, in the card's colours. */
     private void drawPartyPlaque(GuiGraphics g, String name, int x, int cy, float maxW) {
-        int H = Math.max(14, Math.round(22 * s));
-        float ts = H * 0.5f / 8f;                 // name text scale
+        int H = Math.max(16, Math.round(28 * s));
+        float ts = H * 0.55f / 8f;                // name text scale
         int pad = Math.max(3, Math.round(6 * s));
         float tagScale = ts * 0.62f;
         String tag = "PARTY";
