@@ -12,7 +12,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Hold one blank paper in your main hand and use it to write. Choose:$(li)hunt or gather$(li)the creature or item$(li)how many: $(l)10 to 256$()$(li)the rank: F to S$(li)the reward, in the reward slots$(br2)Then right-click your guild's board with the paper to pin it."
+      "text": "Hold one blank paper in your main hand and use it to write. Choose:$(li)hunt or gather$(li)the creature or item$(li)how many: $(l)10 to 256$()$(li)the rank: F to S$(li)the reward, in the reward slots"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The $(l)Guild price check$() beside the paper shows the minimum reward, the market price, what your reward is worth and the guild's bonus. $(l)Sign$() unlocks once everything passes.$(br2)Then right-click your guild's board with the paper to pin it."
     },
     {
       "type": "patchouli:text",

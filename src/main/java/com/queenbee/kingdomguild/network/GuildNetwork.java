@@ -16,7 +16,7 @@ import java.util.UUID;
 
 public final class GuildNetwork {
     public static void register(RegisterPayloadHandlersEvent e) {
-        PayloadRegistrar r = e.registrar("3");
+        PayloadRegistrar r = e.registrar("4");
         r.playToClient(OpenCardPayload.TYPE, OpenCardPayload.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> ClientHandlers.openCard(p)));
         r.playToClient(OpenReceptionPayload.TYPE, OpenReceptionPayload.CODEC,
@@ -35,6 +35,12 @@ public final class GuildNetwork {
                         else if (p.action() == BoardActionPayload.WITHDRAW) BountyService.withdraw(sp, board, bounty);
                     } catch (IllegalArgumentException ignored) {}
                 }));
+        r.playToServer(QuoteBountyPayload.TYPE, QuoteBountyPayload.CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer sp) BountyService.sendQuote(sp, p.bountyType(), p.target(), p.amount(), p.rank());
+                }));
+        r.playToClient(BountyQuotePayload.TYPE, BountyQuotePayload.CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> ClientHandlers.bountyQuote(p)));
         r.playToServer(SignBountyPayload.TYPE, SignBountyPayload.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer sp) BountyService.sign(sp, p.bountyType(), p.target(), p.amount(), p.rank());

@@ -137,6 +137,84 @@ public final class BountyService {
         return "You posted a bounty for " + name + " recently. You can post another one for it in " + BountyData.Bounty.left(wait) + ".";
     }
 
+    /** Everything the writing screen shows, and the first problem stopping the bounty (null = ready). */
+    public record Quote(List<String> lines, String problem, BountyData.Type type, String targetId, String targetName, String targetKey,
+                        ListTag rewards, List<String> parts) {}
+
+    public static Quote quote(ServerPlayer p, WriteBountyMenu menu, int type, String target, int amount, String rank) {
+        List<String> lines = new ArrayList<>();
+        BountyData.Type t = type == 1 ? BountyData.Type.GATHER : BountyData.Type.HUNT;
+        String targetId = null, targetName = null, targetKey = null;
+        String problem = null;
+        if (target == null || target.isBlank()) problem = t == BountyData.Type.HUNT ? "Pick a creature to hunt." : "Pick an item to gather.";
+        else if (t == BountyData.Type.HUNT) {
+            Optional<EntityType<?>> e = resolveEntity(target);
+            if (e.isEmpty()) problem = "Unknown creature \"" + target + "\". Pick one from the suggestions, e.g. goblin or direwolf.";
+            else {
+                ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(e.get());
+                targetId = key.toString(); targetName = pretty(key); targetKey = e.get().getDescriptionId();
+            }
+        } else {
+            Optional<Item> i = resolveItem(target);
+            if (i.isEmpty()) problem = "Unknown item \"" + target + "\". Pick one from the suggestions, e.g. iron_ingot.";
+            else {
+                ResourceLocation key = BuiltInRegistries.ITEM.getKey(i.get());
+                targetId = key.toString(); targetName = pretty(key); targetKey = i.get().getDescriptionId();
+            }
+        }
+        int max = GuildConfig.bounties.maxAmount, min = Math.max(1, GuildConfig.bounties.minAmount);
+        boolean amountOk = amount >= min && amount <= max;
+        boolean rankOk = rankIndex(rank) >= 0;
+        if (targetId != null && t == BountyData.Type.HUNT) {
+            GuildConfig.Bounties.HuntTier tier = tierFor(BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(targetId)));
+            int tol = Math.max(0, GuildConfig.bounties.rankTolerance);
+            lines.add(targetName + ": rank " + tier.rank + " creature");
+            lines.add("Allowed bounty rank: " + rankSpan(tier.rank, tol));
+            if (problem == null && rankOk && Math.abs(rankIndex(rank) - rankIndex(tier.rank)) > tol)
+                problem = targetName + " is a rank " + tier.rank + " creature, so its bounty must be rank " + rankSpan(tier.rank, tol) + ".";
+        }
+        if (problem == null && targetId != null) {
+            long wait = sameTargetWait(p, targetId);
+            if (wait > 0) problem = sameTargetMessage(targetName, wait);
+        }
+        if (problem == null && !amountOk) problem = "Amount must be " + min + "-" + max + ".";
+        if (problem == null && !rankOk) problem = "Pick a rank from F to S.";
+
+        ListTag rewards = new ListTag();
+        List<String> parts = new ArrayList<>();
+        for (int i = 0; i < menu.rewards.getContainerSize(); i++) {
+            ItemStack r = menu.rewards.getItem(i);
+            if (r.isEmpty()) continue;
+            if (problem == null && blacklisted(r)) problem = r.getHoverName().getString() + " can't be used as a bounty reward.";
+            if (problem == null && (r.getItem() instanceof BountyPaperItem || r.getItem() instanceof com.queenbee.kingdomguild.item.GuildCardItem))
+                problem = "That can't be used as a bounty reward.";
+            rewards.add(r.save(p.registryAccess()));
+            parts.add(r.getCount() + "x " + r.getHoverName().getString());
+        }
+        long value = coinValue(p, rewards);
+        if (targetId != null && amountOk) {
+            long market = jobMarket(t, targetId, amount);
+            long minimum = Math.max(GuildConfig.bounties.minRewardValue, jobMinimum(t, targetId, amount));
+            if (market >= 0) lines.add("Market price: " + coinText(market));
+            lines.add("Minimum reward: " + coinText(minimum));
+            lines.add("Your reward: " + (rewards.isEmpty() ? "none yet" : value == 0 ? "can't be priced" : "about " + coinText(value)));
+            if (value > 0) lines.add("Guild bonus: +" + coinText(bonusValue(Math.min(value, market >= 0 ? market : value))));
+            if (problem == null && rewards.isEmpty()) problem = "Put at least one reward in the reward slots.";
+            if (problem == null && value < minimum)
+                problem = "Too low: " + amount + "x " + targetName + " needs a reward worth at least " + coinText(minimum)
+                        + " (yours is worth " + (value == 0 ? "nothing the guild can price" : "about " + coinText(value)) + "). Add coins or more valuable items.";
+        } else if (problem == null && rewards.isEmpty()) problem = "Put at least one reward in the reward slots.";
+        return new Quote(lines, problem, t, targetId, targetName, targetKey, rewards, parts);
+    }
+
+    /** Live quote for the writing screen. */
+    public static void sendQuote(ServerPlayer p, int type, String target, int amount, String rank) {
+        if (!(p.containerMenu instanceof WriteBountyMenu menu)) return;
+        Quote q = quote(p, menu, type, target, amount, rank);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p,
+                new com.queenbee.kingdomguild.network.BountyQuotePayload(q.lines(), q.problem() == null ? "" : q.problem()));
+    }
+
     public static void sign(ServerPlayer p, int type, String target, int amount, String rank) {
         if (!(p.containerMenu instanceof WriteBountyMenu menu)) return;
         ItemStack paper = p.getMainHandItem();
@@ -144,64 +222,12 @@ public final class BountyService {
             p.sendSystemMessage(red("Hold a single blank Bounty Paper in your main hand."));
             return;
         }
-        BountyData.Type t = type == 1 ? BountyData.Type.GATHER : BountyData.Type.HUNT;
-        String targetId, targetName, targetKey;
-        if (t == BountyData.Type.HUNT) {
-            Optional<EntityType<?>> e = resolveEntity(target);
-            if (e.isEmpty()) { p.sendSystemMessage(red("Unknown creature \"" + target + "\". Pick one from the suggestions, e.g. goblin or direwolf.")); return; }
-            ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(e.get());
-            targetId = key.toString();
-            targetName = pretty(key);
-            targetKey = e.get().getDescriptionId();
-        } else {
-            Optional<Item> i = resolveItem(target);
-            if (i.isEmpty()) { p.sendSystemMessage(red("Unknown item \"" + target + "\". Pick one from the suggestions, e.g. iron_ingot.")); return; }
-            ResourceLocation key = BuiltInRegistries.ITEM.getKey(i.get());
-            targetId = key.toString();
-            targetName = pretty(key);
-            targetKey = i.get().getDescriptionId();
-        }
-        long sameWait = sameTargetWait(p, targetId);
-        if (sameWait > 0) { p.sendSystemMessage(red(sameTargetMessage(targetName, sameWait))); return; }
-        int max = GuildConfig.bounties.maxAmount, min = Math.max(1, GuildConfig.bounties.minAmount);
-        if (amount < min || amount > max) { p.sendSystemMessage(red("Amount must be " + min + "-" + max + ".")); return; }
-        if (rankIndex(rank) < 0) { p.sendSystemMessage(red("Pick a rank from F to S.")); return; }
-
-        ListTag rewards = new ListTag();
-        List<String> parts = new ArrayList<>();
-        for (int i = 0; i < menu.rewards.getContainerSize(); i++) {
-            ItemStack r = menu.rewards.getItem(i);
-            if (r.isEmpty()) continue;
-            if (blacklisted(r)) { p.sendSystemMessage(red(r.getHoverName().getString() + " can't be used as a bounty reward.")); return; }
-            if (r.getItem() instanceof BountyPaperItem || r.getItem() instanceof com.queenbee.kingdomguild.item.GuildCardItem) {
-                p.sendSystemMessage(red("That can't be used as a bounty reward."));
-                return;
-            }
-        }
-        for (int i = 0; i < menu.rewards.getContainerSize(); i++) {
-            ItemStack r = menu.rewards.getItem(i);
-            if (r.isEmpty()) continue;
-            rewards.add(r.save(p.registryAccess()));
-            parts.add(r.getCount() + "x " + r.getHoverName().getString());
-        }
-        if (rewards.isEmpty()) { p.sendSystemMessage(red("Put at least one reward in the reward slots.")); return; }
-        long value = coinValue(p, rewards);
-        // the rank has to fit the mob: no "goblin, rank S" EXP farming, no dragons at rank F
-        if (t == BountyData.Type.HUNT) {
-            GuildConfig.Bounties.HuntTier tier = tierFor(BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(targetId)));
-            int diff = rankIndex(rank) - rankIndex(tier.rank);
-            int tol = Math.max(0, GuildConfig.bounties.rankTolerance);
-            if (Math.abs(diff) > tol) {
-                p.sendSystemMessage(red(targetName + " is a rank " + tier.rank + " creature, so its bounty must be rank " + rankSpan(tier.rank, tol) + "."));
-                return;
-            }
-        }
-        long minimum = Math.max(GuildConfig.bounties.minRewardValue, jobMinimum(t, targetId, amount));
-        if (value < minimum) {
-            p.sendSystemMessage(red("Too low: " + amount + "x " + targetName + " needs a reward worth at least " + coinText(minimum)
-                    + " (yours is worth " + (value == 0 ? "nothing the guild can price" : "about " + coinText(value)) + "). Add coins or more valuable items."));
-            return;
-        }
+        Quote q = quote(p, menu, type, target, amount, rank);
+        if (q.problem() != null) { p.sendSystemMessage(red(q.problem())); sendQuote(p, type, target, amount, rank); return; }
+        BountyData.Type t = q.type();
+        String targetId = q.targetId(), targetName = q.targetName(), targetKey = q.targetKey();
+        ListTag rewards = q.rewards();
+        List<String> parts = q.parts();
 
         CompoundTag d = new CompoundTag();
         d.putString("state", BountyPaperItem.SIGNED);
@@ -217,6 +243,7 @@ public final class BountyService {
         BountyPaperItem.setData(paper, d);
         for (int i = 0; i < menu.rewards.getContainerSize(); i++) menu.rewards.setItem(i, ItemStack.EMPTY);
         p.closeContainer();
+        long value = coinValue(p, rewards);
         long bonus = bonusValue(Math.min(value, marketCap(t, targetId, amount, value)));
         p.sendSystemMessage(green("Bounty written. Pin it on a guild's bounty board."
                 + (bonus > 0 ? " The guild adds a bonus of " + coinText(bonus) + " for whoever completes it." : "")));

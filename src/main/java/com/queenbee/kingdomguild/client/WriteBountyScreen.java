@@ -25,7 +25,13 @@ public class WriteBountyScreen extends AbstractContainerScreen<WriteBountyMenu> 
     private int type;   // 0 hunt, 1 gather
     private int rank;
     private EditBox target, amount;
-    private Button typeBtn, rankBtn;
+    private Button typeBtn, rankBtn, signBtn;
+    private List<String> quoteLines = List.of();
+    private String problem = "Pick a target and add a reward.";
+    private boolean quoted;
+    private String lastKey = "";
+    private int dirtyTicks = -1;
+    private static final int PANEL_W = 150;
 
     private record Option(String id, String name) {}
     private static List<Option> creatures, items;
@@ -96,7 +102,43 @@ public class WriteBountyScreen extends AbstractContainerScreen<WriteBountyMenu> 
         amount.setFilter(s -> s.isEmpty() || s.matches("\\d+"));
         amount.setValue("10");
         updateHint();
-        addRenderableWidget(Button.builder(Component.literal("Sign"), b -> sign()).bounds(x + 110, y + 63, 58, 18).build());
+        signBtn = addRenderableWidget(Button.builder(Component.literal("Sign"), b -> sign()).bounds(x + 110, y + 63, 58, 18).build());
+        signBtn.active = false;
+        lastKey = "";
+    }
+
+    public void setQuote(List<String> lines, String problem) {
+        this.quoteLines = lines;
+        this.problem = problem;
+        this.quoted = true;
+        if (signBtn != null) {
+            signBtn.active = problem.isEmpty();
+            signBtn.setTooltip(problem.isEmpty() ? null : net.minecraft.client.gui.components.Tooltip.create(Component.literal(problem)));
+        }
+    }
+
+    private int amountValue() {
+        try { return Integer.parseInt(amount.getValue()); } catch (NumberFormatException e) { return 0; }
+    }
+
+    /** What the quote depends on: the fields and the reward slots. */
+    private String key() {
+        StringBuilder k = new StringBuilder().append(type).append('|').append(target.getValue()).append('|').append(amountValue()).append('|').append(RANKS[rank]);
+        for (int i = 0; i < WriteBountyMenu.REWARD_SLOTS; i++) {
+            var st = menu.getSlot(i).getItem();
+            k.append('|').append(BuiltInRegistries.ITEM.getKey(st.getItem())).append('x').append(st.getCount()).append('#').append(st.getComponents().hashCode());
+        }
+        return k.toString();
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        if (target == null) return;
+        String k = key();
+        if (!k.equals(lastKey)) { lastKey = k; dirtyTicks = 6; if (signBtn != null) signBtn.active = false; }   // wait for typing to pause
+        if (dirtyTicks > 0 && --dirtyTicks == 0)
+            PacketDistributor.sendToServer(new com.queenbee.kingdomguild.network.QuoteBountyPayload(type, target.getValue(), amountValue(), RANKS[rank]));
     }
 
     private Component typeLabel() { return Component.literal(type == 0 ? "Type: Hunt" : "Type: Gather"); }
@@ -108,9 +150,7 @@ public class WriteBountyScreen extends AbstractContainerScreen<WriteBountyMenu> 
     }
 
     private void sign() {
-        int n;
-        try { n = Integer.parseInt(amount.getValue()); } catch (NumberFormatException e) { n = 0; }
-        PacketDistributor.sendToServer(new SignBountyPayload(type, target.getValue(), n, RANKS[rank]));
+        PacketDistributor.sendToServer(new SignBountyPayload(type, target.getValue(), amountValue(), RANKS[rank]));
     }
 
     private boolean showMatches() { return target != null && target.isFocused() && !matches.isEmpty(); }
@@ -171,9 +211,31 @@ public class WriteBountyScreen extends AbstractContainerScreen<WriteBountyMenu> 
         g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFF404040, false);
     }
 
+    private void renderQuote(GuiGraphics g) {
+        int px = leftPos + imageWidth + 4, py = topPos;
+        if (px + PANEL_W > width) { px = leftPos - PANEL_W - 4; }   // narrow window: put it on the left
+        if (px < 0) return;
+        List<net.minecraft.util.FormattedCharSequence> rows = new ArrayList<>();
+        List<Integer> colors = new ArrayList<>();
+        for (String l : quoteLines) for (var r : font.split(Component.literal(l), PANEL_W - 12)) { rows.add(r); colors.add(0xFF3C2414); }
+        String status = !quoted ? "Checking..." : problem.isEmpty() ? "Ready to sign." : problem;
+        int statusColor = !quoted ? 0xFF7A5A3C : problem.isEmpty() ? 0xFF2E6B1E : 0xFF9A1E1E;
+        List<net.minecraft.util.FormattedCharSequence> st = font.split(Component.literal(status), PANEL_W - 12);
+        int h = 20 + rows.size() * 10 + (rows.isEmpty() ? 0 : 6) + st.size() * 10 + 6;
+        g.fill(px, py, px + PANEL_W, py + h, 0xFF2A2018);
+        g.fill(px + 2, py + 2, px + PANEL_W - 2, py + h - 2, 0xFFEADBB6);
+        g.drawString(font, "Guild price check", px + 6, py + 6, 0xFF3C2414, false);
+        g.fill(px + 6, py + 16, px + PANEL_W - 6, py + 17, 0xFFB89B6E);
+        int y = py + 21;
+        for (int i = 0; i < rows.size(); i++) { g.drawString(font, rows.get(i), px + 6, y, colors.get(i), false); y += 10; }
+        if (!rows.isEmpty()) y += 6;
+        for (var r : st) { g.drawString(font, r, px + 6, y, statusColor, false); y += 10; }
+    }
+
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
+        renderQuote(g);
         if (showMatches()) {
             g.pose().pushPose();
             g.pose().translate(0, 0, 400);
