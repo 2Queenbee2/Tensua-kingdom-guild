@@ -112,6 +112,12 @@ public final class GuildConfig {
         public int maxPostedPerPlayer = 3;
         public int maxActivePerPlayer = 3;
         public int maxAmount = 256;
+        public int minAmount = 10;                // no "kill 1 zombie" / "bring 1 apple" bounties
+        public String _coinReadme = "coinValues: what each coin is worth in bronze (your server converts 100:1). minRewardValue: the reward must include at least this much in coins (in bronze). "
+                + "guildBonusPercent: on completion the guild pays this share of the reward's coin value on top, in coins, to whoever completes it.";
+        public java.util.Map<String, Long> coinValues = new java.util.LinkedHashMap<>();
+        public long minRewardValue = 10;
+        public double guildBonusPercent = 0.10;
         public int boardHeight = 2;
         public int boardSectionWidth = 3;
         public String _timeReadme = "boardHours: how long a bounty stays on the board before it expires and the reward goes back to the poster's /bounty chest. "
@@ -126,6 +132,8 @@ public final class GuildConfig {
             boardHours.put("B", 240); boardHours.put("A", 288); boardHours.put("S", 336);
             huntHours.put("F", 24); huntHours.put("E", 24); huntHours.put("D", 48); huntHours.put("C", 48);
             huntHours.put("B", 72); huntHours.put("A", 96); huntHours.put("S", 120);
+            coinValues.put("tensura:bronze_coin", 1L); coinValues.put("tensura:silver_coin", 100L);
+            coinValues.put("tensura:gold_coin", 10_000L); coinValues.put("tensura:stellar_gold_coin", 1_000_000L);
         }
 
         public long boardMs(String rank) { return boardHours.getOrDefault(rank, 0) * 3_600_000L; }

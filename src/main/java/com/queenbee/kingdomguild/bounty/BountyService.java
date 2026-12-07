@@ -150,8 +150,8 @@ public final class BountyService {
             targetName = pretty(key);
             targetKey = i.get().getDescriptionId();
         }
-        int max = GuildConfig.bounties.maxAmount;
-        if (amount < 1 || amount > max) { p.sendSystemMessage(red("Amount must be 1-" + max + ".")); return; }
+        int max = GuildConfig.bounties.maxAmount, min = Math.max(1, GuildConfig.bounties.minAmount);
+        if (amount < min || amount > max) { p.sendSystemMessage(red("Amount must be " + min + "-" + max + ".")); return; }
         if (rankIndex(rank) < 0) { p.sendSystemMessage(red("Pick a rank from F to S.")); return; }
 
         ListTag rewards = new ListTag();
@@ -172,6 +172,11 @@ public final class BountyService {
             parts.add(r.getCount() + "x " + r.getHoverName().getString());
         }
         if (rewards.isEmpty()) { p.sendSystemMessage(red("Put at least one reward in the reward slots.")); return; }
+        long value = coinValue(p, rewards);
+        if (value < GuildConfig.bounties.minRewardValue) {
+            p.sendSystemMessage(red("The reward must include at least " + coinText(GuildConfig.bounties.minRewardValue) + " in coins (it has " + (value == 0 ? "none" : coinText(value)) + ")."));
+            return;
+        }
 
         CompoundTag d = new CompoundTag();
         d.putString("state", BountyPaperItem.SIGNED);
@@ -187,7 +192,9 @@ public final class BountyService {
         BountyPaperItem.setData(paper, d);
         for (int i = 0; i < menu.rewards.getContainerSize(); i++) menu.rewards.setItem(i, ItemStack.EMPTY);
         p.closeContainer();
-        p.sendSystemMessage(green("Bounty written. Pin it on a guild's bounty board."));
+        long bonus = bonusValue(value);
+        p.sendSystemMessage(green("Bounty written. Pin it on a guild's bounty board."
+                + (bonus > 0 ? " The guild adds a bonus of " + coinText(bonus) + " for whoever completes it." : "")));
     }
 
     // ---------- boards ----------
@@ -313,7 +320,7 @@ public final class BountyService {
         List<OpenBoardPayload.Entry> entries = new ArrayList<>();
         for (BountyData.Bounty b : data.onBoard(board.id)) {
             entries.add(new OpenBoardPayload.Entry(b.id.toString(), b.type.name(), b.targetKey.isEmpty() ? b.targetName : b.targetKey + "|" + b.targetName,
-                    b.amount, b.rank, b.rewardText, b.posterName, p.getUUID().equals(b.poster) && !SELF_TAKE,
+                    b.amount, b.rank, rewardWithBonus(p, b), b.posterName, p.getUUID().equals(b.poster) && !SELF_TAKE,
                     b.expiresAt > 0 ? Math.max(1, b.expiresAt - System.currentTimeMillis()) : 0));
         }
         GuildData.Party party = GuildData.get(p.server).partyOf(p.getUUID());
@@ -450,6 +457,11 @@ public final class BountyService {
         data.bounties.remove(b.id);
         data.setDirty();
         int exp = GuildConfig.bounties.rankExp.getOrDefault(b.rank, 0);
+        // the guild's bonus: a share of the reward's coin value, paid in coins on top
+        long bonus = bonusValue(coinValue(p, b.rewards));
+        ListTag paid = b.rewards.copy();
+        for (ItemStack c : coinStacks(bonus)) paid.add(c.save(p.registryAccess()));
+        b.rewards = paid;
         GuildData.Party party = b.party == null ? null : GuildData.get(p.server).parties.get(b.party);
         if (party != null && party.registered) {
             payParty(p, party, b, exp);
@@ -457,10 +469,11 @@ public final class BountyService {
             giveStacks(p, b.rewards);
             if (exp > 0) GuildService.addExp(p, exp);
         }
+        String bonusPart = bonus > 0 ? " The guild added a bonus of " + coinText(bonus) + "." : "";
         int guildExp = (int) Math.round(exp * GuildConfig.bounties.guildExpShare);
         if (guildExp > 0) GuildService.addGuildExp(p.server, g, guildExp);
         p.sendSystemMessage(green("Bounty complete!" + (party != null && party.registered ? "" : " You received " + b.rewardText + (exp > 0 ? " and " + exp + " EXP" : "") + ".")
-                + (guildExp > 0 ? " " + g.name + " gained " + guildExp + " guild EXP." : "")));
+                + bonusPart + (guildExp > 0 ? " " + g.name + " gained " + guildExp + " guild EXP." : "")));
         ServerPlayer poster = b.poster == null ? null : p.server.getPlayerList().getPlayer(b.poster);
         if (poster != null && b.type == BountyData.Type.HUNT) poster.sendSystemMessage(Component.literal(p.getGameProfile().getName() + " completed your bounty \"" + b.title() + "\".").withStyle(ChatFormatting.GOLD));
     }
@@ -670,6 +683,55 @@ public final class BountyService {
         for (int i = 0; i < b.rewards.size(); i++) deliver(server, b.poster, b.rewards.getCompound(i), "a refund, because " + why);
         data.bounties.remove(b.id);
         data.setDirty();
+    }
+
+    // ---------- coins ----------
+
+    /** Total coin value (in bronze) of a list of saved stacks. */
+    public static long coinValue(ServerPlayer p, ListTag stacks) {
+        long v = 0;
+        for (int i = 0; i < stacks.size(); i++) {
+            ItemStack s = ItemStack.parseOptional(p.registryAccess(), stacks.getCompound(i));
+            if (s.isEmpty()) continue;
+            Long each = GuildConfig.bounties.coinValues.get(BuiltInRegistries.ITEM.getKey(s.getItem()).toString());
+            if (each != null) v += each * s.getCount();
+        }
+        return v;
+    }
+
+    public static long bonusValue(long rewardValue) {
+        if (rewardValue <= 0 || GuildConfig.bounties.guildBonusPercent <= 0) return 0;
+        return Math.max(1, (long) Math.floor(rewardValue * GuildConfig.bounties.guildBonusPercent));
+    }
+
+    /** Value in bronze as the fewest coins, biggest first. */
+    public static List<ItemStack> coinStacks(long value) {
+        List<ItemStack> out = new ArrayList<>();
+        List<java.util.Map.Entry<String, Long>> coins = new ArrayList<>(GuildConfig.bounties.coinValues.entrySet());
+        coins.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
+        for (var c : coins) {
+            if (value <= 0 || c.getValue() <= 0) continue;
+            long n = value / c.getValue();
+            if (n <= 0) continue;
+            value -= n * c.getValue();
+            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(c.getKey()));
+            if (item == net.minecraft.world.item.Items.AIR) continue;
+            while (n > 0) { int k = (int) Math.min(n, item.getDefaultMaxStackSize()); out.add(new ItemStack(item, k)); n -= k; }
+        }
+        return out;
+    }
+
+    public static String coinText(long value) {
+        List<String> parts = new ArrayList<>();
+        java.util.Map<String, Integer> merged = new java.util.LinkedHashMap<>();
+        for (ItemStack s : coinStacks(value)) merged.merge(s.getHoverName().getString(), s.getCount(), Integer::sum);
+        merged.forEach((n, c) -> parts.add(c + "x " + n));
+        return parts.isEmpty() ? value + " bronze" : String.join(", ", parts);
+    }
+
+    private static String rewardWithBonus(ServerPlayer p, BountyData.Bounty b) {
+        long bonus = bonusValue(coinValue(p, b.rewards));
+        return bonus > 0 ? b.rewardText + " (+" + coinText(bonus) + " guild bonus)" : b.rewardText;
     }
 
     // ---------- time limits ----------
