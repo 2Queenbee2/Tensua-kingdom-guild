@@ -135,6 +135,30 @@ public final class GuildCommands {
                     c.getSource().sendSuccess(() -> out, false);
                     return 1;
                 })));
+        admin.then(Commands.literal("create").then(Commands.argument("name", StringArgumentType.greedyString()).executes(c -> {
+            GuildData data = GuildData.get(c.getSource().getServer());
+            String name = StringArgumentType.getString(c, "name").trim();
+            String problem = GuildService.checkName(data, name, null);
+            if (problem != null) { c.getSource().sendFailure(Component.literal(problem)); return 0; }
+            GuildData.Guild g = new GuildData.Guild();
+            g.id = UUID.randomUUID();
+            g.name = name;
+            g.masterName = "Staff";
+            g.founderName = "Staff";
+            g.created = System.currentTimeMillis();
+            data.guilds.put(g.id, g);
+            data.setDirty();
+            c.getSource().sendSuccess(() -> Component.literal("Created guild \"" + name + "\" with no members (staff guild). Link a receptionist with /guild add " + name + "."), true);
+            return 1;
+        })));
+        admin.then(Commands.literal("unlicense").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
+            ServerPlayer p = EntityArgument.getPlayer(c, "player");
+            GuildData data = GuildData.get(p.server);
+            data.member(p.getUUID()).registered = false;
+            data.setDirty();
+            c.getSource().sendSuccess(() -> Component.literal("Testing: " + p.getGameProfile().getName() + " is treated as never licensed, so their next guild join charges the license fee and hands out a new Guild Card. Their guilds and EXP are kept."), true);
+            return 1;
+        })));
         admin.then(Commands.literal("selftake").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
             com.queenbee.kingdomguild.bounty.BountyService.SELF_TAKE = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on");
             boolean on = com.queenbee.kingdomguild.bounty.BountyService.SELF_TAKE;
