@@ -109,8 +109,8 @@ public class GuildCardScreen extends Screen {
                 maxW = L.bar != null ? ax(L.bar[2]) - px : 140 * s; sc = 1.5f * k();
             } else { px = -1; py = 0; maxW = 0; sc = 0; }
             if (px >= 0) {
-                int w = Math.max(1, font.width(bold));
-                float scale = Math.min(sc, maxW / w);
+                int bw = Math.max(1, font.width(bold));
+                float scale = Math.min(sc, maxW / bw);
                 g.pose().pushPose();
                 g.pose().translate(px, py - 4 * scale, 0);
                 g.pose().scale(scale, scale, 1f);
