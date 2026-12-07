@@ -45,9 +45,9 @@
     "maxWidth": 700
   },
   "party": {
-    "x": 462,
-    "cy": 228,
-    "maxWidth": 150,
-    "scale": 1.5
+    "x": 466,
+    "cy": 227,
+    "maxWidth": 230,
+    "scale": 2.4
   }
 }

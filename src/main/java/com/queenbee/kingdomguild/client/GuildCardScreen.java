@@ -106,7 +106,7 @@ public class GuildCardScreen extends Screen {
                 float rs = (card.rank().length() > 2 ? 2.0f : L.rank.scale) * k();
                 px = ax(L.rank.x) + Math.round(font.width(card.rank()) * rs) + Math.round(8 * k());
                 py = ay(L.rank.cy);
-                maxW = L.bar != null ? ax(L.bar[2]) - px : 140 * s; sc = 1.5f * k();
+                maxW = L.bar != null ? ax(L.bar[2]) - px + 60 * s : 200 * s; sc = 2.2f * k();
             } else { px = -1; py = 0; maxW = 0; sc = 0; }
             if (px >= 0) {
                 int bw = Math.max(1, font.width(bold));
