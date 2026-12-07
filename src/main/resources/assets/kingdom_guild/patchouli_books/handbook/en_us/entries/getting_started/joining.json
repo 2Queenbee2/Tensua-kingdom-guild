@@ -2,7 +2,7 @@
   "name": "Joining a Guild",
   "icon": "minecraft:writable_book",
   "category": "kingdom_guild:getting_started",
-  "sortnum": 1,
+  "sortnum": 2,
   "read_by_default": true,
   "pages": [
     {

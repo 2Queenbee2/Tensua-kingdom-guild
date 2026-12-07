@@ -2,7 +2,7 @@
   "name": "One Guild at a Time",
   "icon": "minecraft:paper",
   "category": "kingdom_guild:getting_started",
-  "sortnum": 3,
+  "sortnum": 4,
   "read_by_default": true,
   "pages": [
     {

@@ -1,0 +1,26 @@
+{
+  "name": "Welcome, Adventurer",
+  "icon": "kingdom_guild:guild_seal",
+  "category": "kingdom_guild:getting_started",
+  "sortnum": 0,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:image",
+      "images": [
+        "kingdom_guild:textures/gui/book/banner.png"
+      ],
+      "border": false,
+      "title": "Kingdom Guild",
+      "text": "Earn your rank. Grow your guild. Face your greatest challenge."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Welcome to the $(l)Adventurer's Guild$(). Every adventurer starts at rank $(l)F$().$(br2)Join a guild, take bounties from its board, and climb the ranks. The strongest may one day face their own $(l)Shadow$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Start with $(l)The Receptionist$() and $(l)Joining a Guild$() in this chapter."
+    }
+  ]
+}

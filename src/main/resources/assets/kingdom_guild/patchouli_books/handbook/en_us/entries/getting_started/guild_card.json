@@ -2,7 +2,7 @@
   "name": "Your Guild Card",
   "icon": "kingdom_guild:guild_card",
   "category": "kingdom_guild:getting_started",
-  "sortnum": 2,
+  "sortnum": 3,
   "read_by_default": true,
   "pages": [
     {
