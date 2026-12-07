@@ -12,7 +12,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Menu shown when talking to a guild's receptionist: guild membership on the left, bounties and party on the right. */
 public class ReceptionScreen extends Screen {
-    private static final int W = 340, COL = 150;
+    private static final int W = 372, COL = 166;
     private final OpenReceptionPayload d;
     private EditBox partyName;
     private boolean typingParty;
