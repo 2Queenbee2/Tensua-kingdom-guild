@@ -502,6 +502,7 @@ public final class BountyService {
         } else {
             giveStacks(p, b.rewards);
             if (exp > 0) GuildService.addExp(p, exp);
+            com.queenbee.kingdomguild.Quota.credit(p.server, p.getUUID());
         }
         String bonusPart = bonus > 0 ? " The guild added a bonus of " + coinText(bonus) + "." : "";
         int guildExp = (int) Math.round(exp * GuildConfig.bounties.guildExpShare);
@@ -572,6 +573,7 @@ public final class BountyService {
         }
         String where = "chest".equals(mode) || !("split".equals(mode) || "submitter".equals(mode)) ? " Rewards are in the party chest (/party chest)." : "";
         for (UUID u : mates) {
+            com.queenbee.kingdomguild.Quota.credit(submitter.server, u);
             ServerPlayer mate = submitter.server.getPlayerList().getPlayer(u);
             if (mate != null) {
                 if (exp > 0) GuildService.addExp(mate, exp);

@@ -34,6 +34,10 @@ public class GuildData extends SavedData {
         public UUID sponsorKingdom;
         public long lastJoin;           // when they last joined/transferred into a guild
         public long duesPaidUntil;      // weekly guild dues are covered until this time
+        public long quotaWeekStart;     // start of this player's current quota week
+        public int quotaDone;           // bounties completed this quota week
+        public long quotaStrikeUntil;   // >0: missed the quota, must catch up by then
+        public long quotaPausedUntil;   // staff pause
         public boolean duesWarned;
         public long lastLeave;          // when they last left a guild
 
@@ -53,6 +57,10 @@ public class GuildData extends SavedData {
             if (sponsorKingdom != null) t.putUUID("sponsorKingdom", sponsorKingdom);
             t.putLong("lastJoin", lastJoin);
             t.putLong("duesPaidUntil", duesPaidUntil);
+            t.putLong("quotaWeekStart", quotaWeekStart);
+            t.putInt("quotaDone", quotaDone);
+            t.putLong("quotaStrikeUntil", quotaStrikeUntil);
+            t.putLong("quotaPausedUntil", quotaPausedUntil);
             t.putLong("lastLeave", lastLeave);
             return t;
         }
@@ -72,6 +80,10 @@ public class GuildData extends SavedData {
             if (t.hasUUID("sponsorKingdom")) m.sponsorKingdom = t.getUUID("sponsorKingdom");
             m.lastJoin = t.getLong("lastJoin");
             m.duesPaidUntil = t.getLong("duesPaidUntil");
+            m.quotaWeekStart = t.getLong("quotaWeekStart");
+            m.quotaDone = t.getInt("quotaDone");
+            m.quotaStrikeUntil = t.getLong("quotaStrikeUntil");
+            m.quotaPausedUntil = t.getLong("quotaPausedUntil");
             m.lastLeave = t.getLong("lastLeave");
             return m;
         }

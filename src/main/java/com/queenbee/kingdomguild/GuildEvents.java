@@ -226,6 +226,7 @@ public final class GuildEvents {
             returnPendingCard(sp);
             KingdomWatch.onLogin(sp);
             Dues.onLogin(sp);
+            Quota.onLogin(sp);
         }
     }
 
@@ -242,7 +243,10 @@ public final class GuildEvents {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post e) {
         if (++tick % 400 == 0) KingdomWatch.tick(e.getServer());
-        if (tick % 1200 == 0) Dues.tick(e.getServer());
+        if (tick % 1200 == 0) {
+            Dues.tick(e.getServer());
+            for (ServerPlayer qp : e.getServer().getPlayerList().getPlayers()) Quota.check(qp);
+        }
         if (tick % 100 != 0) return;
         for (ServerPlayer sp : e.getServer().getPlayerList().getPlayers()) {
             returnPendingCard(sp);

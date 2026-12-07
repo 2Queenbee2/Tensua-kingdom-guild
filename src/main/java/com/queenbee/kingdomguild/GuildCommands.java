@@ -51,6 +51,12 @@ public final class GuildCommands {
         d.register(Commands.literal("guild")
                 .executes(GuildCommands::info)
                 .then(Commands.literal("card").executes(c -> { GuildService.openCard(c.getSource().getPlayerOrException()); return 1; }))
+                .then(Commands.literal("quota").executes(c -> {
+                    ServerPlayer qp = c.getSource().getPlayerOrException();
+                    String st = Quota.status(qp.server, qp.getUUID());
+                    c.getSource().sendSuccess(() -> Component.literal(st.isEmpty() ? "You have no bounty quota." : st), false);
+                    return 1;
+                }))
                 .then(Commands.literal("list").executes(GuildCommands::list))
                 .then(Commands.literal("info").then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(GuildCommands::guildInfo)))
                 .then(Commands.literal("create").then(Commands.argument("name", StringArgumentType.greedyString()).executes(c -> {
@@ -179,6 +185,34 @@ public final class GuildCommands {
                     GuildData.Member dm = gd.member(dp.getUUID());
                     dm.duesPaidUntil = System.currentTimeMillis() + Math.max(1, GuildConfig.general.duesIntervalDays) * 86_400_000L; dm.duesWarned = false; gd.setDirty();
                     c.getSource().sendSuccess(() -> Component.literal(dp.getGameProfile().getName() + "'s dues are covered for a week."), true);
+                    return 1;
+                }))));
+        admin.then(Commands.literal("quota").then(Commands.literal("pause").then(Commands.argument("player", EntityArgument.player())
+                .then(Commands.argument("weeks", IntegerArgumentType.integer(0, 52)).executes(c -> {
+                    ServerPlayer qp = EntityArgument.getPlayer(c, "player");
+                    int weeks = IntegerArgumentType.getInteger(c, "weeks");
+                    GuildData gd = GuildData.get(qp.server);
+                    GuildData.Member qm = gd.member(qp.getUUID());
+                    qm.quotaPausedUntil = weeks == 0 ? 0 : System.currentTimeMillis() + weeks * 7L * 86_400_000L;
+                    qm.quotaStrikeUntil = 0; qm.quotaDone = 0; qm.quotaWeekStart = System.currentTimeMillis();
+                    gd.setDirty();
+                    c.getSource().sendSuccess(() -> Component.literal(weeks == 0 ? "Unpaused " + qp.getGameProfile().getName() + "'s bounty quota."
+                            : "Paused " + qp.getGameProfile().getName() + "'s bounty quota for " + weeks + " week(s)."), true);
+                    return 1;
+                }))))
+                .then(Commands.literal("strike").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
+                    ServerPlayer qp = EntityArgument.getPlayer(c, "player");
+                    GuildData gd = GuildData.get(qp.server);
+                    GuildData.Member qm = gd.member(qp.getUUID());
+                    qm.quotaWeekStart = System.currentTimeMillis() - 8L * 86_400_000L; gd.setDirty();
+                    Quota.check(qp);
+                    c.getSource().sendSuccess(() -> Component.literal("Ended " + qp.getGameProfile().getName() + "'s quota week now (testing)."), true);
+                    return 1;
+                })))
+                .then(Commands.literal("status").then(Commands.argument("player", EntityArgument.player()).executes(c -> {
+                    ServerPlayer qp = EntityArgument.getPlayer(c, "player");
+                    String st = Quota.status(qp.server, qp.getUUID());
+                    c.getSource().sendSuccess(() -> Component.literal(qp.getGameProfile().getName() + ": " + (st.isEmpty() ? "no quota" : st)), false);
                     return 1;
                 }))));
         admin.then(Commands.literal("bypass").executes(c -> {

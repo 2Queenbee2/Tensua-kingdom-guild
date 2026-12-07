@@ -309,8 +309,9 @@ public final class GuildService {
         String guild = mainGuildName(p);
         Integer color = color(r.color, ChatFormatting.WHITE).getColor();
         com.queenbee.kingdomguild.bounty.BountyData.Bounty q = com.queenbee.kingdomguild.bounty.BountyService.currentQuest(p);
-        String quest = q == null ? "" : q.title() + "  (rank " + q.rank + ")";
-        String progress = q == null ? "" : (q.state == com.queenbee.kingdomguild.bounty.BountyData.State.COMPLETE
+        String quota = Quota.status(p.server, p.getUUID());
+        String quest = q == null ? quota : q.title() + "  (rank " + q.rank + ")";
+        String progress = q == null ? "" : (quota.isEmpty() ? "" : quota + "   ") + (q.state == com.queenbee.kingdomguild.bounty.BountyData.State.COMPLETE
                 ? "Completed - return the paper to a receptionist"
                 : "Progress: " + Math.min(q.progress, q.amount) + " / " + q.amount + "   Reward: " + q.rewardText)
                 + (q.dueAt > 0 ? "   Time left: " + com.queenbee.kingdomguild.bounty.BountyData.Bounty.left(q.dueAt - System.currentTimeMillis()) : "");

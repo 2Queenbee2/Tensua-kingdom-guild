@@ -46,6 +46,11 @@ public final class GuildConfig {
         public int duesIntervalDays = 7;
         public int duesKickWeeks = 3;
         public Map<String, Long> duesByRank = new LinkedHashMap<>(Map.of("F", 10L, "E", 20L, "D", 30L, "C", 45L, "B", 60L, "A", 80L, "S", 100L, "SS", 100L, "SSS", 100L));
+        public String _quotaReadme = "Weekly bounty quota by rank. Miss it and you get a strike with quotaGraceHours to catch up; still short = back to rank F with 0 EXP. "
+                + "Staff can pause someone with /guildadmin quota pause <player> <weeks>.";
+        public boolean quotaEnabled = true;
+        public int quotaGraceHours = 48;
+        public Map<String, Integer> quotaByRank = new LinkedHashMap<>(Map.of("F", 1, "E", 2, "D", 3, "C", 5, "B", 6, "A", 8, "S", 10, "SS", 15, "SSS", 20));
         public int soloKingdomMinutes = 4320;    // a kingdom down to just its King must gain a member within this many minutes (72 h) or it disbands (0 = off)
         public List<String> soloKingdomExempt = new ArrayList<>();   // kingdom names never auto-disbanded (staff kingdoms)
         public int activeDays = 14;              // players seen within this many days count as active
