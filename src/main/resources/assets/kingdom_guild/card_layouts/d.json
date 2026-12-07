@@ -1,0 +1,54 @@
+{
+  "texture": "kingdom_guild:textures/gui/card_d.png",
+  "artWidth": 771,
+  "artHeight": 477,
+  "texWidth": 771,
+  "texHeight": 477,
+  "portrait": [
+    52,
+    72,
+    232,
+    280
+  ],
+  "name": {
+    "x": 333,
+    "cy": 67,
+    "maxWidth": 200,
+    "scale": 1.7
+  },
+  "guild": {
+    "cx": 430,
+    "cy": 157,
+    "maxWidth": 245,
+    "scale": 1.8
+  },
+  "rank": {
+    "draw": false
+  },
+  "bar": [
+    289,
+    267,
+    566,
+    290
+  ],
+  "barColor": "#2F78D6",
+  "next": {
+    "x": 593,
+    "cy": 290,
+    "maxWidth": 115,
+    "scale": 1.0
+  },
+  "quest": {
+    "x": 80,
+    "cy1": 402,
+    "cy2": 432,
+    "maxWidth": 520
+  },
+  "party": {
+    "x": 488,
+    "cy": 236,
+    "maxWidth": 215,
+    "scale": 2.4
+  },
+  "partyColor": "#1E3A66"
+}
