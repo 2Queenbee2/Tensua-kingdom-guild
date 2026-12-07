@@ -2,5 +2,5 @@
   "name": "Config Files",
   "description": "Everything lives in config/kingdom_guild/. Edit, then run /guildadmin reload.",
   "icon": "minecraft:redstone",
-  "sortnum": 2
+  "sortnum": 3
 }

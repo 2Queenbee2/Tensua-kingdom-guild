@@ -1,0 +1,17 @@
+{
+  "name": "Skipping the Limits",
+  "icon": "minecraft:clock",
+  "category": "kingdom_guild:testing",
+  "sortnum": 3,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(cmd)/guildadmin bypass$() toggles your own exemption from the join, transfer and leave timers, the posting wait, dues and quota. Run it again to turn it off."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Or clear the timers once:$(li)$(cmd)/guildadmin resettimers <you>$()$(li)$(cmd)/guildadmin postreset <you>$()$(br2)Turn bypass $(l)off$() when you want to see what players see."
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Testing a Bounty Alone",
+  "icon": "kingdom_guild:bounty_paper",
+  "category": "kingdom_guild:testing",
+  "sortnum": 2,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Normally you can't take your own bounty. To run the whole loop yourself:$(li)$(cmd)/guildadmin selftake true$()$(li)write a bounty and pin it on your board$(li)take it from the board$(li)accept it at the receptionist"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)finish it and hand it in$(li)$(cmd)/guildadmin selftake false$() when done$(br2)Use small targets: a 10-zombie hunt, or 10 dirt for a gather."
+    }
+  ]
+}

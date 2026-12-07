@@ -1,0 +1,13 @@
+{
+  "name": "God Mode for Testing",
+  "icon": "minecraft:nether_star",
+  "category": "kingdom_guild:testing",
+  "sortnum": 1,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The trials need God Mode. Grant it with a tag, which also works in single player:$(li)$(cmd)/tag <you> add owa_godmode$()$(li)$(cmd)/tag <you> remove owa_godmode$()$(br2)On the server you can use the $(l)owaskilllock.unlocked_godmode$() permission instead."
+    }
+  ]
+}

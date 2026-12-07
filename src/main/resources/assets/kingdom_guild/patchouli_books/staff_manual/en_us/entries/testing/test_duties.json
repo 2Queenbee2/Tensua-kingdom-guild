@@ -1,0 +1,17 @@
+{
+  "name": "Testing Dues & Quota",
+  "icon": "minecraft:gold_nugget",
+  "category": "kingdom_guild:testing",
+  "sortnum": 5,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Bypass must be $(l)off$() for these.$(br2)$(li)$(cmd)/guildadmin dues <you> due$(): your dues are due now; the board locks until you pay at the desk$(li)$(cmd)/guildadmin dues <you> paid$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/guildadmin quota strike <you>$(): ends your week now and gives you a strike$(li)$(cmd)/guildadmin quota status <you>$()$(li)$(cmd)/guildadmin quota pause <you> 0$(): clears it"
+    }
+  ]
+}

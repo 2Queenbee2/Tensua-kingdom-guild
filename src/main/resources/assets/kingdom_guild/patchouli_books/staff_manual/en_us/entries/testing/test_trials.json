@@ -1,0 +1,17 @@
+{
+  "name": "Testing the Trials",
+  "icon": "minecraft:wither_skeleton_skull",
+  "category": "kingdom_guild:testing",
+  "sortnum": 4,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/guildadmin trial test SS$(): a practice fight with no fee, no requirements and no cooldown. A win grants nothing.$(li)$(cmd)/guildadmin trial stop$(): end it early$(li)$(cmd)/guildadmin trial reset <you>$(): clear a real cooldown"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/guildadmin fightprofile <you>$(): what your Shadow learned$(br2)Real trials need survival mode, God Mode and the EXP: 10,000 for SS, or 20,000 plus SS for SSS."
+    }
+  ]
+}

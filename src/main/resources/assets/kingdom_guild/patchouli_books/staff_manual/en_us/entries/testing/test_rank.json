@@ -1,0 +1,17 @@
+{
+  "name": "Changing Your Rank",
+  "icon": "kingdom_guild:guild_seal",
+  "category": "kingdom_guild:testing",
+  "sortnum": 0,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Set your EXP to any rank's threshold:$(li)$(cmd)/guildadmin exp set <you> 6000$(): S$(li)E 100, D 300, C 700, B 1500, A 3000"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Trial ranks sit on top of EXP. Remove them with $(cmd)/guildadmin trial grant <you> none$(), or give one with $(cmd)/guildadmin trial grant <you> SS$().$(br2)Check yourself with $(cmd)/guildadmin player <you>$()."
+    }
+  ]
+}

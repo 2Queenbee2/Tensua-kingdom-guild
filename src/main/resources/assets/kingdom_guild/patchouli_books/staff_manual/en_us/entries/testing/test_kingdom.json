@@ -1,0 +1,17 @@
+{
+  "name": "Testing Kingdom Rules",
+  "icon": "minecraft:golden_apple",
+  "category": "kingdom_guild:testing",
+  "sortnum": 6,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "To see a solo kingdom disband quickly, set $(l)soloKingdomMinutes$() to $(l)5$() in general.json and run $(cmd)/guildadmin reload$().$(br2)Found a kingdom alone, put coins in its vault and wait. The coins should arrive in your $(cmd)/bounty chest$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Set it back to $(l)4320$() (72 hours) afterwards.$(br2)Growth tax: $(cmd)/guildadmin kingdomgrowth on$(), then $(cmd)status$(). Use $(cmd)cleardebt <kingdom>$() to undo a test debt."
+    }
+  ]
+}
