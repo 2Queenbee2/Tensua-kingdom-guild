@@ -11,7 +11,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Or clear the timers once:$(li)$(cmd)/guildadmin resettimers <you>$()$(li)$(cmd)/guildadmin postreset <you>$()$(br2)Turn bypass $(l)off$() when you want to see what players see."
+      "text": "Or clear the timers once:$(li)$(cmd)/guildadmin resettimers <you>$()$(li)$(cmd)/guildadmin postreset <you>$() (also the same-item wait)$(br2)Turn bypass $(l)off$() when you want to see what players see."
     }
   ]
 }

@@ -11,7 +11,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)huntTiers$(): rank and price by mob strength$(li)$(l)rankTolerance$() (1), $(l)gatherMinShare$() (0.5)$(li)$(l)postsPerCycle$() (3), $(l)postCooldownHours$() (24)$(li)$(l)rewardBlacklist$()"
+      "text": "$(li)$(l)huntTiers$(): rank and price by mob strength$(li)$(l)rankTolerance$() (1), $(l)gatherMinShare$() (0.5)$(li)$(l)postsPerCycle$() (3), $(l)postCooldownHours$() (24)$(li)$(l)sameTargetCooldownHours$() (24)$(li)$(l)rewardBlacklist$()"
     }
   ]
 }

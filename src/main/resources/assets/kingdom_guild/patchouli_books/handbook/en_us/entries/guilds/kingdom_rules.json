@@ -2,7 +2,7 @@
   "name": "Kingdom Rules",
   "icon": "minecraft:golden_apple",
   "category": "kingdom_guild:guilds",
-  "sortnum": 3,
+  "sortnum": 4,
   "read_by_default": true,
   "pages": [
     {

@@ -1,0 +1,22 @@
+{
+  "name": "The Vice Master",
+  "icon": "minecraft:iron_helmet",
+  "category": "kingdom_guild:guilds",
+  "sortnum": 3,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Once a guild has a second member it must have a $(l)vice master$(). Only the guildmaster can name one, with $(cmd)/guild vice <member>$().$(br2)If no vice is named within $(l)72 hours$(), the guild picks the member who brought in the most guild EXP."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Succession",
+      "text": "The vice becomes guildmaster when the master:$(li)leaves or moves to another guild$(li)founds a new guild$(li)isn't seen for $(l)14 days$()$(br2)The new master then has 72 hours to name a new vice."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "See who holds the role with $(cmd)/guild vice$() or $(cmd)/guild info <guild>$()."
+    }
+  ]
+}

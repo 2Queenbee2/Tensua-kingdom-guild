@@ -12,6 +12,10 @@
     {
       "type": "patchouli:text",
       "text": "$(li)$(l)soloKingdomMinutes$() (4320 = 72h), $(l)soloKingdomExempt$()$(li)$(l)foundMembersSteps$(): kingdom size needed to found a guild$(li)$(l)growthMilestones$(), $(l)taxPerMissingMember$() (5000 bronze)$(li)$(l)maxPartySize$(), $(l)partyRewardMode$() (chest, split or submitter)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)viceDeadlineHours$() (72), $(l)masterInactiveDays$() (14)"
     }
   ]
 }

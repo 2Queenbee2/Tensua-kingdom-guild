@@ -7,7 +7,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(li)$(cmd)/guild card$(): open your card$(li)$(cmd)/guild quota$(): weekly progress$(li)$(cmd)/guild list$(), $(cmd)/guild info <guild>$()$(li)$(cmd)/guild leave <guild>$()$(li)$(cmd)/guild create <name>$()$(li)$(cmd)/guild guide$(): a new copy of this book$(li)$(cmd)/bounty chest$()$(li)$(cmd)/sponsor <player>$() (King or Lord)"
+      "text": "$(li)$(cmd)/guild card$(): open your card$(li)$(cmd)/guild quota$(): weekly progress$(li)$(cmd)/guild list$(), $(cmd)/guild info <guild>$()$(li)$(cmd)/guild leave <guild>$()$(li)$(cmd)/guild create <name>$()$(li)$(cmd)/guild vice [member]$()$(li)$(cmd)/guild guide$(): a new copy of this book$(li)$(cmd)/bounty chest$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(cmd)/sponsor <player>$() (King or Lord)"
     }
   ]
 }

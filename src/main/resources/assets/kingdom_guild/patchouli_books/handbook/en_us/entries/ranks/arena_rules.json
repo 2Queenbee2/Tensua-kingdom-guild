@@ -11,7 +11,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Totems: $(l)1$() works in SS, $(l)2$() in SSS.$(br2)You fail if you die, leave the arena, log out or run out of time."
+      "text": "Totems: $(l)1$() works in SS, $(l)2$() in SSS.$(br2)You fail if you die, leave the arena, log out or run out of time.$(br2)If your Shadow kills you, the guild keeps your belongings and EXP safe. You get everything back when you respawn."
     }
   ]
 }

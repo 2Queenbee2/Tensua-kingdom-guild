@@ -11,7 +11,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(cmd)/guildadmin guildexp add|set <n> <guild>$()$(li)$(cmd)/guildadmin delete <guild>$()$(li)$(cmd)/guildadmin reload$(): reload configs"
+      "text": "$(li)$(cmd)/guildadmin setvice <p> <guild>$()$(li)$(cmd)/guildadmin guildexp add|set <n> <guild>$()$(li)$(cmd)/guildadmin delete <guild>$()$(li)$(cmd)/guildadmin reload$(): reload configs"
     }
   ]
 }

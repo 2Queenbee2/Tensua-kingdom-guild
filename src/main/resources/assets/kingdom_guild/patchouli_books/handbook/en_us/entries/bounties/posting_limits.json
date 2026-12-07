@@ -7,11 +7,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(li)Up to $(l)3$() of your bounties on the boards at once.$(li)After posting 3, wait $(l)24 hours$() to post again.$(li)Withdraw your own bounty from the board view to get the reward back."
+      "text": "$(li)Up to $(l)3$() of your bounties on the boards at once.$(li)After posting 3, wait $(l)24 hours$() to post again.$(li)After posting a bounty for an item or creature, wait $(l)24 hours$() before posting another for the same one, whatever the amount."
     },
     {
       "type": "patchouli:text",
-      "text": "Expired bounties send their reward to your bounty chest."
+      "text": "$(li)Withdraw your own bounty from the board view to get the reward back.$(br2)Expired bounties send their reward to your bounty chest."
     }
   ]
 }

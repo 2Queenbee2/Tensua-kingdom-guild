@@ -11,7 +11,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Going away? Ask staff to $(l)pause$() your quota before you leave. Being offline doesn't stop the clock."
+      "text": "Going away? Ask staff to $(l)pause$() you before you leave. A pause covers both your quota and your dues. Being offline doesn't stop the clock."
     }
   ]
 }

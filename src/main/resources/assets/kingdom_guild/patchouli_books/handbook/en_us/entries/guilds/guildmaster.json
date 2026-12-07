@@ -7,7 +7,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "The guildmaster runs the guild:$(li)$(cmd)/guild rename <name>$(), once a day$(li)$(cmd)/guild transfer <player>$() hands over leadership$(li)$(cmd)/guild kick <player>$()$(li)$(cmd)/guild disband <guild>$()"
+      "text": "The guildmaster runs the guild:$(li)$(cmd)/guild rename <name>$(), once a day$(li)$(cmd)/guild transfer <player>$() hands over leadership$(li)$(cmd)/guild kick <player>$()$(li)$(cmd)/guild vice <member>$() names the vice master$(li)$(cmd)/guild disband <guild>$()"
     },
     {
       "type": "patchouli:text",

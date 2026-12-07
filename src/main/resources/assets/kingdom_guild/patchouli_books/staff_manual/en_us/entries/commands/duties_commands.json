@@ -7,7 +7,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(li)$(cmd)/guildadmin dues <p> due$(): make dues due now$(li)$(cmd)/guildadmin dues <p> paid$(): mark paid for this week$(li)$(cmd)/guildadmin quota pause <p> <weeks>$(): for real absences, 0 unpauses$(li)$(cmd)/guildadmin quota status <p>$()"
+      "text": "$(li)$(cmd)/guildadmin dues <p> due$(): make dues due now$(li)$(cmd)/guildadmin dues <p> paid$(): mark paid for this week$(li)$(cmd)/guildadmin quota pause <p> <weeks>$(): pauses quota and dues; 0 unpauses$(li)$(cmd)/guildadmin quota status <p>$()"
     },
     {
       "type": "patchouli:text",
