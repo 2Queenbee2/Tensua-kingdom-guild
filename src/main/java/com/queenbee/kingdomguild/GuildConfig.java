@@ -157,10 +157,10 @@ public final class GuildConfig {
         public java.util.List<String> shadowBaseHealingSkills = new java.util.ArrayList<>(java.util.List.of("*regeneration*", "*heal*", "*recovery*"));
         public java.util.Map<String, Trial> trials = new java.util.LinkedHashMap<>();
         Trials() {
-            trials.put("SS", new Trial(10000, 2000, "So, you wish to stand among the SS rank. Few gods have tried, fewer still have returned. "
+            trials.put("SS", new Trial(10000, 1000, "So, you wish to stand among the SS rank. Few gods have tried, fewer still have returned. "
                     + "The guild has watched every fight you've fought since you were rank F. In the arena you will face the one who knows you best: yourself. "
                     + "Defeat your Shadow alone within {time} minutes. Fall, flee or run out of time, and you must wait before trying again. The fee is {fee}."));
-            Trial sss = new Trial(20000, 5000, "The SSS trial... I haven't opened that gate in a long time. "
+            Trial sss = new Trial(20000, 2500, "The SSS trial... I haven't opened that gate in a long time. "
                     + "Your Shadow will meet you there stronger than you are, holding nothing back. Defeat it alone within {time} minutes, and your name will be known across every kingdom. "
                     + "The fee is {fee}. Are you certain?");
             sss.shadowPower = 1.5;
