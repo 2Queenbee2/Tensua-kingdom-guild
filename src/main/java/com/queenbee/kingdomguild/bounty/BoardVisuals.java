@@ -129,12 +129,14 @@ public final class BoardVisuals {
 
     public static final int NOTE_DESIGNS = 5;
 
-    /** The paper shown in the frame: its name is the bounty; the design cycles with the wall block so boards look varied. */
+    /** The paper shown in the frame: its name is the bounty; each bounty gets a random one of the note designs. */
     private static ItemStack note(BountyData.Bounty bo, int slot) {
         ItemStack s = new ItemStack(ModItems.PINNED_BOUNTY.get());
         s.set(DataComponents.CUSTOM_NAME, Component.literal(bo.title() + "  [" + bo.rank + "]").withStyle(st -> st.withItalic(false)));
         CompoundTag d = new CompoundTag();
-        d.putInt("variant", Math.floorMod(slot, NOTE_DESIGNS));
+        // random design per bounty, picked from its id so it stays the same note for as long as it's pinned
+        long seed = bo.id == null ? slot : bo.id.getMostSignificantBits() ^ bo.id.getLeastSignificantBits();
+        d.putInt("variant", new java.util.Random(seed).nextInt(NOTE_DESIGNS));
         s.set(DataComponents.CUSTOM_DATA, CustomData.of(d));
         return s;
     }
