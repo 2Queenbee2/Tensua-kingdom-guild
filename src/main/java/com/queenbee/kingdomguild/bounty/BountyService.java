@@ -174,7 +174,7 @@ public final class BountyService {
         if (rewards.isEmpty()) { p.sendSystemMessage(red("Put at least one reward in the reward slots.")); return; }
         long value = coinValue(p, rewards);
         if (value < GuildConfig.bounties.minRewardValue) {
-            p.sendSystemMessage(red("The reward must include at least " + coinText(GuildConfig.bounties.minRewardValue) + " in coins (it has " + (value == 0 ? "none" : coinText(value)) + ")."));
+            p.sendSystemMessage(red("The reward must be worth at least " + coinText(GuildConfig.bounties.minRewardValue) + " (it's worth " + (value == 0 ? "nothing the guild can price" : "about " + coinText(value)) + "). Add coins or more valuable items."));
             return;
         }
 
@@ -687,21 +687,55 @@ public final class BountyService {
 
     // ---------- coins ----------
 
-    /** Total coin value (in bronze) of a list of saved stacks. */
+    /** Total value (in bronze) of a list of saved stacks: coins at face value, other items at their market price. */
     public static long coinValue(ServerPlayer p, ListTag stacks) {
-        long v = 0;
+        double v = 0;
         for (int i = 0; i < stacks.size(); i++) {
             ItemStack s = ItemStack.parseOptional(p.registryAccess(), stacks.getCompound(i));
-            if (s.isEmpty()) continue;
-            Long each = GuildConfig.bounties.coinValues.get(BuiltInRegistries.ITEM.getKey(s.getItem()).toString());
-            if (each != null) v += each * s.getCount();
+            if (!s.isEmpty()) v += itemValue(s) * s.getCount();
         }
-        return v;
+        return (long) Math.floor(v + 1e-6);
+    }
+
+    /** Value of ONE of this item in bronze: coin value, or market price from item_prices.json, or 0 if unlisted. */
+    public static double itemValue(ItemStack s) {
+        String id = BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
+        Long coin = GuildConfig.bounties.coinValues.get(id);
+        if (coin != null) return coin;
+        if (s.is(net.minecraft.world.item.Items.ENCHANTED_BOOK)) {
+            var ench = s.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
+            if (ench == null || ench.isEmpty()) return 0;
+            boolean max = false;
+            for (var e : ench.entrySet()) {
+                if (e.getKey().is(net.minecraft.world.item.enchantment.Enchantments.MENDING)) return 1500;
+                if (e.getIntValue() >= e.getKey().value().getMaxLevel()) max = true;
+            }
+            return max ? 350 : 125;
+        }
+        for (GuildConfig.Prices.Price pr : GuildConfig.prices.prices) {
+            if (pr.price <= 0) continue;
+            for (String m : pr.match) if (priceMatches(s, id, m)) return pr.price;
+        }
+        return 0;
+    }
+
+    private static boolean priceMatches(ItemStack s, String id, String m) {
+        if (m == null || m.isEmpty()) return false;
+        if (m.startsWith("#")) {
+            ResourceLocation tag = ResourceLocation.tryParse(m.substring(1));
+            return tag != null && s.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, tag));
+        }
+        if (m.startsWith("meal:")) {
+            var food = s.get(net.minecraft.core.component.DataComponents.FOOD);
+            return food != null && food.nutrition() >= 6 && id.startsWith(m.substring(5) + ":");
+        }
+        if (m.contains("*")) return id.matches(java.util.regex.Pattern.quote(m).replace("*", "\\E.*\\Q"));
+        return id.equals(m);
     }
 
     public static long bonusValue(long rewardValue) {
-        if (rewardValue <= 0 || GuildConfig.bounties.guildBonusPercent <= 0) return 0;
-        return Math.max(1, (long) Math.floor(rewardValue * GuildConfig.bounties.guildBonusPercent));
+        if (GuildConfig.bounties.guildBonusPercent <= 0) return 0;
+        return Math.max(1, (long) Math.floor(Math.max(0, rewardValue) * GuildConfig.bounties.guildBonusPercent));   // never less than 1 bronze
     }
 
     /** Value in bronze as the fewest coins, biggest first. */

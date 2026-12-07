@@ -113,7 +113,7 @@ public final class GuildConfig {
         public int maxActivePerPlayer = 3;
         public int maxAmount = 256;
         public int minAmount = 10;                // no "kill 1 zombie" / "bring 1 apple" bounties
-        public String _coinReadme = "coinValues: what each coin is worth in bronze (your server converts 100:1). minRewardValue: the reward must include at least this much in coins (in bronze). "
+        public String _coinReadme = "coinValues: what each coin is worth in bronze (your server converts 100:1). minRewardValue: the reward (coins + items at market price, see item_prices.json) must be worth at least this much in bronze. "
                 + "guildBonusPercent: on completion the guild pays this share of the reward's coin value on top, in coins, to whoever completes it.";
         public java.util.Map<String, Long> coinValues = new java.util.LinkedHashMap<>();
         public long minRewardValue = 10;
@@ -189,6 +189,83 @@ public final class GuildConfig {
         }
     }
 
+    public static class Prices {
+        public String _readme = "Market prices the guild uses for its 10% completion bonus on item rewards, in bronze per item. Taken from the Spud's Shops price guide quests (midpoint of each range). "
+                + "match: item ids, 'mod:*' wildcards, '#tag', or 'meal:<mod>' (that mod's filling meals). First match wins. Enchanted books are priced automatically (low 125, max level 350, Mending 1500). Unlisted items count as 0, but the bonus is never below 1 bronze.";
+        public List<Price> prices = defaults();
+
+        public static class Price {
+            public List<String> match = new ArrayList<>();
+            public double price;
+            public String section;
+            public Price() {}
+            Price(List<String> m, double p, String s) { match = new ArrayList<>(m); price = p; section = s.isEmpty() ? null : s; }
+        }
+
+        static List<Price> defaults() {
+            List<Price> l = new ArrayList<>();
+            l.add(new Price(java.util.List.of(), 0, "Ores & metals (from the Spud's Shops price guide; midpoint of each range, per item, in bronze)"));
+            l.add(new Price(java.util.List.of("minecraft:coal", "minecraft:copper_ingot", "minecraft:raw_copper"), 1.17, ""));
+            l.add(new Price(java.util.List.of("minecraft:redstone", "minecraft:lapis_lazuli"), 3.0, ""));
+            l.add(new Price(java.util.List.of("minecraft:iron_ingot", "minecraft:raw_iron"), 7.5, ""));
+            l.add(new Price(java.util.List.of("minecraft:gold_ingot", "minecraft:raw_gold"), 11.5, ""));
+            l.add(new Price(java.util.List.of("tensura:raw_silver", "tensura:silver_ingot"), 15.0, ""));
+            l.add(new Price(java.util.List.of("minecraft:emerald"), 50.0, ""));
+            l.add(new Price(java.util.List.of("minecraft:diamond"), 250.0, ""));
+            l.add(new Price(java.util.List.of("minecraft:ancient_debris"), 750.0, ""));
+            l.add(new Price(java.util.List.of("minecraft:netherite_ingot"), 3000.0, ""));
+            l.add(new Price(java.util.List.of(), 0, "Monster materials"));
+            l.add(new Price(java.util.List.of("tensura:monster_leather_d"), 1.5, ""));
+            l.add(new Price(java.util.List.of("tensura:monster_leather_c"), 7.5, ""));
+            l.add(new Price(java.util.List.of("tensura:monster_leather_b"), 102.5, ""));
+            l.add(new Price(java.util.List.of("tensura:monster_leather_a", "tensura:monster_leather_special_a"), 300.0, ""));
+            l.add(new Price(java.util.List.of("tensura:giant_ant_carapace", "tensura:insectar_carapace", "tensura:knight_spider_carapace", "tensura:armorsaurus_scale", "tensura:armorsaurus_shell", "tensura:serpent_scale", "tensura:charybdis_scale", "tensura:spider_fang", "tensura:centipede_stinger", "tensura:copper_shell"), 875.0, ""));
+            l.add(new Price(java.util.List.of("tensura:low_quality_magic_crystal"), 17.5, ""));
+            l.add(new Price(java.util.List.of("tensura:medium_quality_magic_crystal"), 45.0, ""));
+            l.add(new Price(java.util.List.of("tensura:high_quality_magic_crystal"), 350.0, ""));
+            l.add(new Price(java.util.List.of("tensura:magic_ore"), 375.0, ""));
+            l.add(new Price(java.util.List.of("tensura:elemental_essence", "tensura:dragon_essence", "tensura:daemon_essence"), 1750.0, ""));
+            l.add(new Price(java.util.List.of(), 0, "Rare metals & cores"));
+            l.add(new Price(java.util.List.of("tensura:low_magisteel_ingot"), 225.0, ""));
+            l.add(new Price(java.util.List.of("tensura:high_magisteel_ingot"), 750.0, ""));
+            l.add(new Price(java.util.List.of("tensura:pure_magisteel_ingot"), 2250.0, ""));
+            l.add(new Price(java.util.List.of("tensura:mithril_ingot"), 4000.0, ""));
+            l.add(new Price(java.util.List.of("tensura:orichalcum_ingot"), 7500.0, ""));
+            l.add(new Price(java.util.List.of("tensura:adamantite_ingot"), 15000.0, ""));
+            l.add(new Price(java.util.List.of("tensura:unicorn_horn"), 1750.0, ""));
+            l.add(new Price(java.util.List.of("minecraft:heavy_core", "tensura:darkness_core"), 400.0, ""));
+            l.add(new Price(java.util.List.of("tensura:blade_tiger_tail"), 10000.0, ""));
+            l.add(new Price(java.util.List.of("tensura:daemon_core", "tensura:warp_core"), 35000.0, ""));
+            l.add(new Price(java.util.List.of(), 0, "Food & farming"));
+            l.add(new Price(java.util.List.of("minecraft:wheat", "minecraft:carrot", "minecraft:potato", "minecraft:beetroot", "minecraft:sugar_cane", "minecraft:melon_slice"), 0.7, ""));
+            l.add(new Price(java.util.List.of("minecraft:bread", "minecraft:cooked_beef", "minecraft:cooked_cod", "minecraft:cooked_salmon"), 2.8, ""));
+            l.add(new Price(java.util.List.of("meal:farmersdelight", "meal:croptopia"), 17.5, ""));
+            l.add(new Price(java.util.List.of("minecraft:golden_apple"), 250.0, ""));
+            l.add(new Price(java.util.List.of("tensura:raw_*_meat", "tensura:knight_spider_leg"), 250.0, ""));
+            l.add(new Price(java.util.List.of(), 0, "Mob drops"));
+            l.add(new Price(java.util.List.of("minecraft:rotten_flesh"), 0.12, ""));
+            l.add(new Price(java.util.List.of("minecraft:bone", "minecraft:string", "minecraft:spider_eye"), 0.7, ""));
+            l.add(new Price(java.util.List.of("minecraft:gunpowder", "minecraft:slime_ball"), 2.3, ""));
+            l.add(new Price(java.util.List.of("minecraft:ender_pearl", "minecraft:blaze_rod"), 15.0, ""));
+            l.add(new Price(java.util.List.of("minecraft:shulker_shell"), 150.0, ""));
+            l.add(new Price(java.util.List.of("minecraft:nether_star"), 12500.0, ""));
+            l.add(new Price(java.util.List.of(), 0, "Building blocks"));
+            l.add(new Price(java.util.List.of("minecraft:dirt", "minecraft:cobblestone", "minecraft:sand", "minecraft:gravel", "minecraft:netherrack"), 0.23, ""));
+            l.add(new Price(java.util.List.of("#minecraft:logs"), 0.94, ""));
+            l.add(new Price(java.util.List.of("minecraft:stone", "#minecraft:planks", "minecraft:glass", "minecraft:smooth_stone", "minecraft:bricks"), 0.86, ""));
+            l.add(new Price(java.util.List.of("minecraft:*_concrete", "minecraft:*terracotta", "minecraft:quartz", "minecraft:prismarine"), 2.3, ""));
+            l.add(new Price(java.util.List.of(), 0, "Gear (enchanted books: low level 125, max level 350, Mending 1500 - handled automatically)"));
+            l.add(new Price(java.util.List.of("tensura:knight_spider_carapace_helmet*", "tensura:knight_spider_carapace_chestplate*", "tensura:knight_spider_carapace_leggings*", "tensura:knight_spider_carapace_boots*", "tensura:serpent_scalemail_helmet*", "tensura:serpent_scalemail_chestplate*", "tensura:serpent_scalemail_leggings*", "tensura:serpent_scalemail_boots*"), 250.0, ""));
+            l.add(new Price(java.util.List.of("tensura:armorsaurus_scalemail_helmet*", "tensura:armorsaurus_scalemail_chestplate*", "tensura:armorsaurus_scalemail_leggings*", "tensura:armorsaurus_scalemail_boots*", "tensura:low_magisteel_helmet", "tensura:low_magisteel_chestplate", "tensura:low_magisteel_leggings", "tensura:low_magisteel_boots"), 625.0, ""));
+            l.add(new Price(java.util.List.of("minecraft:iron_sword", "minecraft:iron_pickaxe", "minecraft:iron_axe", "minecraft:iron_shovel", "minecraft:iron_hoe", "minecraft:iron_helmet", "minecraft:iron_chestplate", "minecraft:iron_leggings", "minecraft:iron_boots"), 100.0, ""));
+            l.add(new Price(java.util.List.of("minecraft:diamond_sword", "minecraft:diamond_pickaxe", "minecraft:diamond_axe", "minecraft:diamond_shovel", "minecraft:diamond_hoe", "minecraft:diamond_helmet", "minecraft:diamond_chestplate", "minecraft:diamond_leggings", "minecraft:diamond_boots"), 1000.0, ""));
+            l.add(new Price(java.util.List.of("minecraft:netherite_sword", "minecraft:netherite_pickaxe", "minecraft:netherite_axe", "minecraft:netherite_shovel", "minecraft:netherite_hoe", "minecraft:netherite_helmet", "minecraft:netherite_chestplate", "minecraft:netherite_leggings", "minecraft:netherite_boots"), 7500.0, ""));
+            return l;
+        }
+    }
+
+    public static Prices prices = new Prices();
+
     public static General general = new General();
     public static Trials trials = new Trials();
     public static Bounties bounties = new Bounties();
@@ -203,6 +280,7 @@ public final class GuildConfig {
         levels = read("guild_levels.json", Levels.class, new Levels());
         bounties = read("bounties.json", Bounties.class, new Bounties());
         trials = read("trials.json", Trials.class, new Trials());
+        prices = read("item_prices.json", Prices.class, new Prices());
         for (LevelDef d : levels.levels) if (d.boardSections <= 0) d.boardSections = 1;
         if (levels.levels == null || levels.levels.isEmpty()) levels.levels = Levels.defaults();
         if (general.guildNameMaxLength > GUILD_NAME_HARD_MAX || general.guildNameMaxLength < 1) general.guildNameMaxLength = GUILD_NAME_HARD_MAX;
