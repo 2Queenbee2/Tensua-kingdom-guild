@@ -2,7 +2,7 @@
   "name": "Posting a Bounty",
   "icon": "kingdom_guild:bounty_paper",
   "category": "kingdom_guild:bounties",
-  "sortnum": 5,
+  "sortnum": 6,
   "read_by_default": true,
   "pages": [
     {

@@ -132,7 +132,8 @@ public final class BountyService {
 
     /** Time left before this player may post another bounty for the same item or creature (0 = allowed). */
     public static long sameTargetWait(ServerPlayer p, String target) {
-        if (com.queenbee.kingdomguild.GuildService.bypass(p) || GuildConfig.bounties.sameTargetCooldownHours <= 0) return 0;
+        int hours = ESCORT_ID.equals(target) ? GuildConfig.bounties.escortCooldownHours : GuildConfig.bounties.sameTargetCooldownHours;
+        if (com.queenbee.kingdomguild.GuildService.bypass(p) || hours <= 0) return 0;
         Long until = BountyData.get(p.server).sameTarget.get(p.getUUID() + "|" + target);
         return until == null ? 0 : Math.max(0, until - System.currentTimeMillis());
     }
@@ -145,7 +146,69 @@ public final class BountyService {
     public record Quote(List<String> lines, String problem, BountyData.Type type, String targetId, String targetName, String targetKey,
                         ListTag rewards, List<String> parts) {}
 
+    public static final String ESCORT_ID = "kingdom_guild:escort";
+    public static final List<String> PLACES = List.of("overworld", "nether", "end");
+
+    public static String placeLabel(String place) {
+        return switch (place) { case "nether" -> "Nether"; case "end" -> "End"; default -> "Overworld"; };
+    }
+
+    /** Price of an escort: the length's set cost plus the boss extra. -1 if the length isn't offered. */
+    public static long escortPrice(int minutes, boolean boss) {
+        Integer base = GuildConfig.bounties.escortPrices.get(String.valueOf(minutes));
+        if (base == null) return -1;
+        return base + (boss ? GuildConfig.bounties.escortBossExtra : 0);
+    }
+
+    /** Escort target text from the writing screen: "place|boss(0/1)|what to guard against". */
+    public record EscortSpec(String place, boolean boss, String note) {
+        static EscortSpec parse(String s) {
+            String[] parts = (s == null ? "" : s).split("\\|", 3);
+            String place = parts.length > 0 && PLACES.contains(parts[0]) ? parts[0] : "overworld";
+            boolean boss = parts.length > 1 && "1".equals(parts[1]);
+            String note = parts.length > 2 ? parts[2].trim() : "";
+            return new EscortSpec(place, boss, note);
+        }
+        String display() { return placeLabel(place) + (boss ? ", boss fight" : "") + " - " + note; }
+    }
+
+    private static Quote escortQuote(ServerPlayer p, WriteBountyMenu menu, String target, int amount, String rank) {
+        List<String> lines = new ArrayList<>();
+        EscortSpec spec = EscortSpec.parse(target);
+        String problem = null;
+        long price = escortPrice(amount, spec.boss());
+        lines.add("Escort duty: guard you for " + amount + " minutes");
+        lines.add("Place: " + placeLabel(spec.place()) + (spec.boss() ? ", boss fight" : ""));
+        int maxNote = Math.max(10, GuildConfig.bounties.escortNoteMaxLength);
+        if (spec.note().length() < 3) problem = "Describe what the guard is protecting you from (e.g. a raid on my base).";
+        else if (spec.note().length() > maxNote) problem = "Keep the description under " + maxNote + " characters.";
+        if (problem == null && price < 0) problem = "Escorts last " + String.join(", ", GuildConfig.bounties.escortPrices.keySet()) + " minutes.";
+        if (problem == null && rankIndex(rank) < 0) problem = "Pick a rank from F to S.";
+        if (problem == null) { long wait = sameTargetWait(p, ESCORT_ID); if (wait > 0) problem = "You can post another escort bounty in " + BountyData.Bounty.left(wait) + "."; }
+        ListTag rewards = new ListTag();
+        List<String> parts = new ArrayList<>();
+        for (int i = 0; i < menu.rewards.getContainerSize(); i++) {
+            ItemStack r = menu.rewards.getItem(i);
+            if (r.isEmpty()) continue;
+            if (problem == null && blacklisted(r)) problem = r.getHoverName().getString() + " can't be used as a bounty reward.";
+            if (problem == null && (r.getItem() instanceof BountyPaperItem || r.getItem() instanceof com.queenbee.kingdomguild.item.GuildCardItem))
+                problem = "That can't be used as a bounty reward.";
+            rewards.add(r.save(p.registryAccess()));
+            parts.add(r.getCount() + "x " + r.getHoverName().getString());
+        }
+        long value = coinValue(p, rewards);
+        if (price >= 0) {
+            lines.add("Price: " + coinText(price) + (spec.boss() ? " (incl. +" + GuildConfig.bounties.escortBossExtra + " boss)" : ""));
+            lines.add("Your reward: " + (rewards.isEmpty() ? "none yet" : value == 0 ? "can't be priced" : "about " + coinText(value)));
+            if (value > 0) lines.add("Guild bonus: +" + coinText(bonusValue(Math.min(value, price))));
+            if (problem == null && rewards.isEmpty()) problem = "Put at least one reward in the reward slots.";
+            if (problem == null && value < price) problem = "An escort of " + amount + " minutes" + (spec.boss() ? " with a boss fight" : "") + " costs " + coinText(price) + ". Add more to the reward.";
+        }
+        return new Quote(lines, problem, BountyData.Type.ESCORT, ESCORT_ID, spec.display(), "", rewards, parts);
+    }
+
     public static Quote quote(ServerPlayer p, WriteBountyMenu menu, int type, String target, int amount, String rank) {
+        if (type == 2) return escortQuote(p, menu, target, amount, rank);
         List<String> lines = new ArrayList<>();
         BountyData.Type t = type == 1 ? BountyData.Type.GATHER : BountyData.Type.HUNT;
         String targetId = null, targetName = null, targetKey = null;
@@ -244,6 +307,10 @@ public final class BountyService {
         d.put("rewards", rewards);
         d.putString("rewardText", String.join(", ", parts));
         d.putString("posterName", p.getGameProfile().getName());
+        if (t == BountyData.Type.ESCORT) {
+            EscortSpec spec = EscortSpec.parse(target);
+            d.putString("place", spec.place()); d.putBoolean("boss", spec.boss()); d.putString("note", spec.note());
+        }
         BountyPaperItem.setData(paper, d);
         for (int i = 0; i < menu.rewards.getContainerSize(); i++) menu.rewards.setItem(i, ItemStack.EMPTY);
         p.closeContainer();
@@ -353,7 +420,11 @@ public final class BountyService {
         }
         CompoundTag d = BountyPaperItem.data(paper);
         long sameWait = sameTargetWait(p, d.getString("target"));
-        if (sameWait > 0) { p.sendSystemMessage(red(sameTargetMessage(d.getString("targetName"), sameWait))); return; }
+        if (sameWait > 0) {
+            p.sendSystemMessage(red(ESCORT_ID.equals(d.getString("target")) ? "You can post another escort bounty in " + BountyData.Bounty.left(sameWait) + "."
+                    : sameTargetMessage(d.getString("targetName"), sameWait)));
+            return;
+        }
         BountyData.Bounty b = new BountyData.Bounty();
         b.id = UUID.randomUUID();
         b.guild = g.id;
@@ -366,14 +437,15 @@ public final class BountyService {
         b.rank = d.getString("rank");
         b.rewards = d.getList("rewards", Tag.TAG_COMPOUND);
         b.rewardText = d.getString("rewardText");
+        b.note = d.getString("note"); b.place = d.getString("place"); b.boss = d.getBoolean("boss");
         b.poster = p.getUUID();
         b.posterName = p.getGameProfile().getName();
         b.created = System.currentTimeMillis();
         long life = GuildConfig.bounties.boardMs(b.rank);
         b.expiresAt = life > 0 ? b.created + life : 0;
         data.bounties.put(b.id, b);
-        if (GuildConfig.bounties.sameTargetCooldownHours > 0)
-            data.sameTarget.put(p.getUUID() + "|" + b.target, b.created + GuildConfig.bounties.sameTargetCooldownHours * 3_600_000L);
+        int coolHours = b.type == BountyData.Type.ESCORT ? GuildConfig.bounties.escortCooldownHours : GuildConfig.bounties.sameTargetCooldownHours;
+        if (coolHours > 0) data.sameTarget.put(p.getUUID() + "|" + b.target, b.created + coolHours * 3_600_000L);
         int[] cnt = data.postCount.computeIfAbsent(p.getUUID(), k -> new int[]{0});
         cnt[0]++;
         String cycleNote = "";
@@ -428,6 +500,10 @@ public final class BountyService {
         if (!GuildService.isMember(p.getUUID(), p.server)) { p.sendSystemMessage(red("You need a guild license to take bounties.")); return; }
         if (com.queenbee.kingdomguild.Dues.overdue(p)) { p.sendSystemMessage(red(com.queenbee.kingdomguild.Dues.overdueMessage(p))); return; }
         if (p.getUUID().equals(b.poster) && !SELF_TAKE) { p.sendSystemMessage(red("You can't take your own bounty. Withdraw it instead.")); return; }
+        if (b.type == BountyData.Type.ESCORT) {
+            if (asParty) { p.sendSystemMessage(red("Escort duty is solo only.")); return; }
+            if (b.poster == null || p.server.getPlayerList().getPlayer(b.poster) == null) { p.sendSystemMessage(red(b.posterName + " is offline. Escort bounties can only be taken while the poster is online.")); return; }
+        }
         GuildData.Guild g = GuildData.get(p.server).guild(b.guild);
         GuildData.Party party = null;
         if (asParty) {
@@ -490,9 +566,22 @@ public final class BountyService {
             p.sendSystemMessage(red("You already have " + GuildConfig.bounties.maxActivePerPlayer + " active bounties."));
             return;
         }
+        ServerPlayer escortPoster = null;
+        if (b.type == BountyData.Type.ESCORT) {
+            escortPoster = b.poster == null ? null : p.server.getPlayerList().getPlayer(b.poster);
+            if (escortPoster == null) { p.sendSystemMessage(red(b.posterName + " is offline. Escorts can only be accepted while the poster is online.")); return; }
+        }
         b.state = BountyData.State.ACTIVE;
         b.holder = p.getUUID();
         b.holderName = p.getGameProfile().getName();
+        if (b.type == BountyData.Type.ESCORT) {
+            b.party = null;
+            b.running = false;
+            b.escortLeft = 0;
+            b.startBy = System.currentTimeMillis() + Math.max(1, GuildConfig.bounties.escortStartMinutes) * 60_000L;
+            escortPoster.sendSystemMessage(Component.literal("⚔ " + b.holderName + " accepted your escort bounty (" + b.amount + " minutes). Run /escort start within "
+                    + GuildConfig.bounties.escortStartMinutes + " minutes, or it goes back on the board.").withStyle(ChatFormatting.GOLD));
+        }
         // solo or party was decided when the bounty was taken from the board
         GuildData.Party party = b.party == null ? null : GuildData.get(p.server).parties.get(b.party);
         if (b.party != null) {
@@ -512,6 +601,11 @@ public final class BountyService {
             }
         }
         updateGather(p);
+        if (b.type == BountyData.Type.ESCORT) {
+            p.sendSystemMessage(green("Escort accepted. " + b.posterName + " has " + GuildConfig.bounties.escortStartMinutes
+                    + " minutes to start it. You'll be teleported to them when they do. Guard against: " + b.note));
+            return;
+        }
         p.sendSystemMessage(green("Bounty accepted: " + b.title() + ". Your paper will track your progress."));
     }
 
@@ -521,6 +615,10 @@ public final class BountyService {
         if (paper.isEmpty()) { p.sendSystemMessage(red("You don't have a bounty paper from " + g.name + " to hand in.")); return; }
         BountyData data = BountyData.get(p.server);
         BountyData.Bounty b = data.bounties.get(BountyPaperItem.bountyId(paper));
+        if (b.type == BountyData.Type.ESCORT && b.state != BountyData.State.COMPLETE) {
+            p.sendSystemMessage(red(b.running ? "The escort isn't over yet: " + BountyData.Bounty.left(b.escortLeft) + " of guarding left." : "The escort hasn't been done yet."));
+            return;
+        }
         if (b.type == BountyData.Type.HUNT && b.progress < b.amount) { p.sendSystemMessage(red("Not done yet: " + b.progress + " / " + b.amount + " " + b.targetName + ".")); return; }
         if (b.type == BountyData.Type.GATHER) {
             Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(b.target));
@@ -558,7 +656,7 @@ public final class BountyService {
         p.sendSystemMessage(green("Bounty complete!" + (party != null && party.registered ? "" : " You received " + b.rewardText + (exp > 0 ? " and " + exp + " EXP" : "") + ".")
                 + bonusPart + (guildExp > 0 ? " " + g.name + " gained " + guildExp + " guild EXP." : "")));
         ServerPlayer poster = b.poster == null ? null : p.server.getPlayerList().getPlayer(b.poster);
-        if (poster != null && b.type == BountyData.Type.HUNT) poster.sendSystemMessage(Component.literal(p.getGameProfile().getName() + " completed your bounty \"" + b.title() + "\".").withStyle(ChatFormatting.GOLD));
+        if (poster != null && b.type != BountyData.Type.GATHER) poster.sendSystemMessage(Component.literal(p.getGameProfile().getName() + " completed your bounty \"" + b.title() + "\".").withStyle(ChatFormatting.GOLD));
     }
 
     /** Gives up an accepted bounty: it goes back on one of the guild's boards, or back to its poster. */
@@ -569,9 +667,21 @@ public final class BountyService {
         BountyData data = BountyData.get(p.server);
         BountyData.Bounty b = data.bounties.get(BountyPaperItem.bountyId(paper));
         paper.shrink(1);
-        for (BountyData.Board board : data.boardsOf(g.id)) {
+        if (requeue(p.server, b)) {
+            p.sendSystemMessage(Component.literal("You gave up the bounty. It's back on " + g.name + "'s board.").withStyle(ChatFormatting.YELLOW));
+            return;
+        }
+        refundToPoster(p.server, b, "it was abandoned and the guild's boards are full");
+        p.sendSystemMessage(Component.literal("You gave up the bounty. The boards were full, so it went back to its poster.").withStyle(ChatFormatting.YELLOW));
+    }
+
+    /** Puts a taken bounty back on one of its guild's boards. False if every board is full. */
+    public static boolean requeue(MinecraftServer server, BountyData.Bounty b) {
+        BountyData data = BountyData.get(server);
+        for (BountyData.Board board : data.boardsOf(b.guild)) {
             if (data.onBoard(board.id).size() < board.capacity()) {
                 b.state = BountyData.State.OPEN;
+                b.running = false; b.startBy = 0; b.escortLeft = 0;
                 b.board = board.id;
                 b.slot = -1;
                 b.holder = null;
@@ -583,12 +693,10 @@ public final class BountyService {
                 b.expiresAt = life > 0 ? System.currentTimeMillis() + life : 0;
                 data.setDirty();
                 BoardVisuals.markDirty(board.id);
-                p.sendSystemMessage(Component.literal("You gave up the bounty. It's back on " + g.name + "'s board.").withStyle(ChatFormatting.YELLOW));
-                return;
+                return true;
             }
         }
-        refundToPoster(p.server, b, "it was abandoned and the guild's boards are full");
-        p.sendSystemMessage(Component.literal("You gave up the bounty. The boards were full, so it went back to its poster.").withStyle(ChatFormatting.YELLOW));
+        return false;
     }
 
     /** Party reward: every member gets the full EXP; the item reward is paid once (party chest by default). */
@@ -762,7 +870,7 @@ public final class BountyService {
         if (online != null) online.sendSystemMessage(Component.literal("New items in your bounty chest (/bounty chest): " + why + ".").withStyle(ChatFormatting.GOLD));
     }
 
-    private static void refundToPoster(MinecraftServer server, BountyData.Bounty b, String why) {
+    public static void refundToPoster(MinecraftServer server, BountyData.Bounty b, String why) {
         BountyData data = BountyData.get(server);
         for (int i = 0; i < b.rewards.size(); i++) deliver(server, b.poster, b.rewards.getCompound(i), "a refund, because " + why);
         data.bounties.remove(b.id);

@@ -88,7 +88,8 @@ public class BoardScreen extends Screen {
             int rc = ri >= 0 ? RANK_COLORS[ri] : 0xFF3C2414;
             g.fill(x + 10, ry + 5, x + 28, ry + 23, rc);
             g.drawCenteredString(font, e.rank(), x + 19, ry + 10, 0xFFFFFFFF);
-            String title = ("HUNT".equals(e.type()) ? "Hunt " : "Gather ") + e.amount() + "x " + name(e.target());
+            String title = "ESCORT".equals(e.type()) ? "Escort " + e.amount() + "m: " + name(e.target())
+                    : ("HUNT".equals(e.type()) ? "Hunt " : "Gather ") + e.amount() + "x " + name(e.target());
             g.drawString(font, fit(title, W - 140), x + 34, ry + 5, 0xFF3C2414, false);
             g.drawString(font, fit("Reward: " + e.reward() + (e.msLeft() > 0 ? "  \u2022  " + com.queenbee.kingdomguild.bounty.BountyData.Bounty.left(e.msLeft()) + " left" : ""), W - 140), x + 34, ry + 16, 0xFF7A5A3C, false);
             if (mouseX >= x + 6 && mouseX < x + W - 102 && mouseY >= ry && mouseY < ry + ROW) {

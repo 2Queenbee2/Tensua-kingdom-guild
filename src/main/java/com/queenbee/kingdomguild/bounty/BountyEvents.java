@@ -90,6 +90,7 @@ public final class BountyEvents {
     public static void onDeath(LivingDeathEvent e) {
         if (e.getEntity().level().isClientSide()) return;
         if (e.getEntity().getServer() != null) com.queenbee.kingdomguild.TrialService.onDeath(e.getEntity(), e.getEntity().getServer());
+        if (e.getEntity() instanceof ServerPlayer deadPlayer) EscortService.onDeath(deadPlayer);
         Entity src = e.getSource().getEntity();
         if (src instanceof Projectile proj) src = proj.getOwner();
         // kills by a player's tamed monsters, summons and subordinates count for their owner

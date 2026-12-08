@@ -76,6 +76,7 @@ public class BountyPaperItem extends Item {
         d.putString("holderName", b.holderName);
         d.putInt("progress", b.progress);
         d.putLong("dueAt", b.dueAt);
+        if (b.type == BountyData.Type.ESCORT) { d.putString("note", b.note); d.putString("place", b.place); d.putBoolean("boss", b.boss); }
         setData(s, d);
     }
 
@@ -141,6 +142,7 @@ public class BountyPaperItem extends Item {
 
     public static String summary(ItemStack s) {
         CompoundTag d = data(s);
+        if ("ESCORT".equals(d.getString("type"))) return "Escort " + d.getString("posterName") + " (" + d.getInt("amount") + "m)";
         return ("HUNT".equals(d.getString("type")) ? "Hunt " : "Gather ") + targetName(d) + ": "
                 + Math.min(d.getInt("progress"), d.getInt("amount")) + " / " + d.getInt("amount");
     }
@@ -168,6 +170,7 @@ public class BountyPaperItem extends Item {
 
     public static String titleOf(ItemStack s) {
         CompoundTag d = data(s);
+        if ("ESCORT".equals(d.getString("type"))) return "Escort " + d.getString("posterName") + " for " + d.getInt("amount") + "m";
         return ("HUNT".equals(d.getString("type")) ? "Hunt " : "Gather ") + d.getInt("amount") + "x " + targetName(d);
     }
 
@@ -184,13 +187,20 @@ public class BountyPaperItem extends Item {
         tip.add(Component.literal(titleOf(s)).withStyle(ChatFormatting.WHITE));
         tip.add(Component.literal("Rank: ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal(rank).withStyle(def == null ? ChatFormatting.WHITE : GuildService.color(def.color, ChatFormatting.WHITE), ChatFormatting.BOLD)));
+        boolean escort = "ESCORT".equals(d.getString("type"));
+        if (escort) {
+            String place = d.getString("place");
+            tip.add(Component.literal("Where: " + com.queenbee.kingdomguild.bounty.BountyService.placeLabel(place) + (d.getBoolean("boss") ? ", boss fight" : "")).withStyle(ChatFormatting.GRAY));
+            tip.add(Component.literal("Guard against: " + d.getString("note")).withStyle(ChatFormatting.GRAY));
+        }
         tip.add(Component.literal("Reward: " + d.getString("rewardText")).withStyle(ChatFormatting.GOLD));
         if (!d.getString("posterName").isEmpty()) tip.add(Component.literal("Posted by " + d.getString("posterName")).withStyle(ChatFormatting.DARK_GRAY));
         if (!d.getString("guildName").isEmpty()) tip.add(Component.literal("Guild: " + d.getString("guildName")).withStyle(ChatFormatting.DARK_GRAY));
         switch (st) {
             case SIGNED -> tip.add(Component.literal("Pin it on a bounty board.").withStyle(ChatFormatting.AQUA));
             case TAKEN -> tip.add(Component.literal("Hand it to a receptionist to accept.").withStyle(ChatFormatting.AQUA));
-            case ACTIVE -> tip.add(Component.literal("Progress: " + Math.min(d.getInt("progress"), d.getInt("amount")) + " / " + d.getInt("amount")).withStyle(ChatFormatting.YELLOW));
+            case ACTIVE -> tip.add(escort ? Component.literal("Waiting for the poster's /escort start, or guarding (/escort status)").withStyle(ChatFormatting.YELLOW)
+                    : Component.literal("Progress: " + Math.min(d.getInt("progress"), d.getInt("amount")) + " / " + d.getInt("amount")).withStyle(ChatFormatting.YELLOW));
             case COMPLETE -> tip.add(Component.literal("COMPLETED - return to a receptionist").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
             default -> {}
         }

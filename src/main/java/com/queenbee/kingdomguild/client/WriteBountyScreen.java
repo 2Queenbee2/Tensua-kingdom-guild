@@ -25,7 +25,12 @@ public class WriteBountyScreen extends AbstractContainerScreen<WriteBountyMenu> 
     private int type;   // 0 hunt, 1 gather
     private int rank;
     private EditBox target, amount;
-    private Button typeBtn, rankBtn, signBtn;
+    private Button typeBtn, rankBtn, signBtn, timeBtn, placeBtn, bossBtn;
+    private static final int[] ESCORT_MINUTES = {10, 30, 60};
+    private static final String[] PLACES = {"overworld", "nether", "end"};
+    private int escortTime, escortPlace;
+    private boolean escortBoss;
+    private static final int OPT_W = 104;
     private List<String> quoteLines = List.of();
     private String problem = "Pick a target and add a reward.";
     private boolean quoted;
@@ -66,7 +71,7 @@ public class WriteBountyScreen extends AbstractContainerScreen<WriteBountyMenu> 
         matches.clear();
         if (target == null) return;
         String q = target.getValue().trim().toLowerCase(Locale.ROOT);
-        if (q.isEmpty()) return;
+        if (q.isEmpty() || type == 2) return;
         List<Option> pool = type == 0 ? creatures() : items();
         // names that start with the text first, then names/ids that contain it
         for (Option o : pool) if (matches.size() < MAX_MATCHES && o.name().toLowerCase(Locale.ROOT).startsWith(q)) matches.add(o);
@@ -90,7 +95,7 @@ public class WriteBountyScreen extends AbstractContainerScreen<WriteBountyMenu> 
     protected void init() {
         super.init();
         int x = leftPos, y = topPos;
-        typeBtn = addRenderableWidget(Button.builder(typeLabel(), b -> { type = 1 - type; b.setMessage(typeLabel()); updateHint(); target.setValue(""); updateMatches(); })
+        typeBtn = addRenderableWidget(Button.builder(typeLabel(), b -> { type = (type + 1) % 3; b.setMessage(typeLabel()); updateHint(); target.setValue(""); updateMatches(); updateEscortWidgets(); })
                 .bounds(x + 8, y + 18, 78, 18).build());
         rankBtn = addRenderableWidget(Button.builder(rankLabel(), b -> { rank = (rank + 1) % RANKS.length; b.setMessage(rankLabel()); })
                 .bounds(x + 90, y + 18, 78, 18).build());
@@ -104,6 +109,14 @@ public class WriteBountyScreen extends AbstractContainerScreen<WriteBountyMenu> 
         updateHint();
         signBtn = addRenderableWidget(Button.builder(Component.literal("Sign"), b -> sign()).bounds(x + 110, y + 63, 58, 18).build());
         signBtn.active = false;
+        int ox = optX() + 6;
+        timeBtn = addRenderableWidget(Button.builder(timeLabel(), b -> { escortTime = (escortTime + 1) % ESCORT_MINUTES.length; b.setMessage(timeLabel()); })
+                .bounds(ox, y + 20, OPT_W - 12, 18).build());
+        placeBtn = addRenderableWidget(Button.builder(placeLabel(), b -> { escortPlace = (escortPlace + 1) % PLACES.length; b.setMessage(placeLabel()); })
+                .bounds(ox, y + 42, OPT_W - 12, 18).build());
+        bossBtn = addRenderableWidget(Button.builder(bossLabel(), b -> { escortBoss = !escortBoss; b.setMessage(bossLabel()); })
+                .bounds(ox, y + 64, OPT_W - 12, 18).build());
+        updateEscortWidgets();
         lastKey = "";
     }
 
@@ -118,12 +131,35 @@ public class WriteBountyScreen extends AbstractContainerScreen<WriteBountyMenu> 
     }
 
     private int amountValue() {
+        if (type == 2) return ESCORT_MINUTES[escortTime];
         try { return Integer.parseInt(amount.getValue()); } catch (NumberFormatException e) { return 0; }
+    }
+
+    /** What goes to the server as the target: for escorts "place|boss|what to guard against". */
+    private String targetValue() {
+        if (type != 2) return target.getValue();
+        return PLACES[escortPlace] + "|" + (escortBoss ? "1" : "0") + "|" + target.getValue().replace("|", "/");
+    }
+
+    private int optX() { return leftPos - OPT_W - 4; }
+
+    private Component timeLabel() { return Component.literal("Time: " + ESCORT_MINUTES[escortTime] + " min"); }
+    private Component placeLabel() {
+        String p = PLACES[escortPlace];
+        return Component.literal("Place: " + p.substring(0, 1).toUpperCase(Locale.ROOT) + p.substring(1));
+    }
+    private Component bossLabel() { return Component.literal(escortBoss ? "Boss fight: Yes" : "Boss fight: No"); }
+
+    private void updateEscortWidgets() {
+        boolean e = type == 2;
+        if (timeBtn != null) { timeBtn.visible = e; placeBtn.visible = e; bossBtn.visible = e; }
+        if (amount != null) amount.visible = !e;
+        if (target != null) target.setMaxLength(e ? 60 : 64);
     }
 
     /** What the quote depends on: the fields and the reward slots. */
     private String key() {
-        StringBuilder k = new StringBuilder().append(type).append('|').append(target.getValue()).append('|').append(amountValue()).append('|').append(RANKS[rank]);
+        StringBuilder k = new StringBuilder().append(type).append('|').append(targetValue()).append('|').append(amountValue()).append('|').append(RANKS[rank]);
         for (int i = 0; i < WriteBountyMenu.REWARD_SLOTS; i++) {
             var st = menu.getSlot(i).getItem();
             k.append('|').append(BuiltInRegistries.ITEM.getKey(st.getItem())).append('x').append(st.getCount()).append('#').append(st.getComponents().hashCode());
@@ -138,19 +174,20 @@ public class WriteBountyScreen extends AbstractContainerScreen<WriteBountyMenu> 
         String k = key();
         if (!k.equals(lastKey)) { lastKey = k; dirtyTicks = 6; if (signBtn != null) signBtn.active = false; }   // wait for typing to pause
         if (dirtyTicks > 0 && --dirtyTicks == 0)
-            PacketDistributor.sendToServer(new com.queenbee.kingdomguild.network.QuoteBountyPayload(type, target.getValue(), amountValue(), RANKS[rank]));
+            PacketDistributor.sendToServer(new com.queenbee.kingdomguild.network.QuoteBountyPayload(type, targetValue(), amountValue(), RANKS[rank]));
     }
 
-    private Component typeLabel() { return Component.literal(type == 0 ? "Type: Hunt" : "Type: Gather"); }
+    private Component typeLabel() { return Component.literal(type == 0 ? "Type: Hunt" : type == 1 ? "Type: Gather" : "Type: Escort"); }
 
     private Component rankLabel() { return Component.literal("Rank: " + RANKS[rank]); }
 
     private void updateHint() {
-        target.setHint(Component.literal(type == 0 ? "Creature: type to search (e.g. goblin)" : "Item: type to search (e.g. iron)"));
+        target.setHint(Component.literal(type == 0 ? "Creature: type to search (e.g. goblin)" : type == 1 ? "Item: type to search (e.g. iron)"
+                : "Guard against: (required) e.g. raid on my base"));
     }
 
     private void sign() {
-        PacketDistributor.sendToServer(new SignBountyPayload(type, target.getValue(), amountValue(), RANKS[rank]));
+        PacketDistributor.sendToServer(new SignBountyPayload(type, targetValue(), amountValue(), RANKS[rank]));
     }
 
     private boolean showMatches() { return target != null && target.isFocused() && !matches.isEmpty(); }
@@ -195,6 +232,12 @@ public class WriteBountyScreen extends AbstractContainerScreen<WriteBountyMenu> 
         for (int i = 0; i < WriteBountyMenu.REWARD_SLOTS; i++) slot(g, x + 61 + i * 18, y + 91);
         for (int r = 0; r < 3; r++) for (int c = 0; c < 9; c++) slot(g, x + 7 + c * 18, y + 123 + r * 18);
         for (int c = 0; c < 9; c++) slot(g, x + 7 + c * 18, y + 181);
+        if (type == 2) {   // escort options panel, left of the paper
+            int ox = optX();
+            g.fill(ox, y, ox + OPT_W, y + 90, 0xFF2A2018);
+            g.fill(ox + 2, y + 2, ox + OPT_W - 2, y + 88, 0xFFEADBB6);
+            g.drawString(font, "Escort options", ox + 6, y + 7, 0xFF3C2414, false);
+        }
     }
 
     private static void slot(GuiGraphics g, int x, int y) {
@@ -206,7 +249,7 @@ public class WriteBountyScreen extends AbstractContainerScreen<WriteBountyMenu> 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         g.drawString(font, title, titleLabelY == 6 ? 8 : titleLabelX, 6, 0xFF3C2414, false);
-        g.drawString(font, "Amount", 62, 68, 0xFF7A5A3C, false);
+        if (type != 2) g.drawString(font, "Amount", 62, 68, 0xFF7A5A3C, false);
         g.drawString(font, "Rewards:", 8, 96, 0xFF3C2414, false);
         g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFF404040, false);
     }

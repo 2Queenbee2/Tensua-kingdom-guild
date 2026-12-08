@@ -2,7 +2,7 @@
   "name": "Fair Pay Rules",
   "icon": "minecraft:emerald",
   "category": "kingdom_guild:bounties",
-  "sortnum": 6,
+  "sortnum": 7,
   "read_by_default": true,
   "pages": [
     {

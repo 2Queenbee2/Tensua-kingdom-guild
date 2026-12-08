@@ -2,7 +2,7 @@
   "name": "Time Limits",
   "icon": "minecraft:clock",
   "category": "kingdom_guild:bounties",
-  "sortnum": 3,
+  "sortnum": 4,
   "read_by_default": true,
   "pages": [
     {

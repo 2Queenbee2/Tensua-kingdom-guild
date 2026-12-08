@@ -1,0 +1,30 @@
+{
+  "name": "Escort Duty",
+  "icon": "minecraft:shield",
+  "category": "kingdom_guild:bounties",
+  "sortnum": 3,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "An $(l)escort$() bounty hires a guard to protect you. Choose $(l)Type: Escort$() when writing a bounty, then set:$(li)the time: $(l)10, 30 or 60 minutes$()$(li)the place: Overworld, Nether or End$(li)whether there's a $(l)boss fight$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)what to guard against (required)$(br2)Prices: 10m 20 bronze, 30m 50, 60m 90. A boss fight adds 10. You can post one escort a day."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Guarding",
+      "text": "Guards can only take and accept an escort while its poster is online. Once accepted, the poster has $(l)5 minutes$() to run $(cmd)/escort start$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The guard is then teleported to the poster and must stay within 32 blocks. Wander off and you're pulled back. Time only counts while you're together.$(br2)When time's up, hand the paper in for the reward. The poster can $(cmd)/escort end$() early and still pays."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "If either of you dies, the escort fails. The guard is sent back and the bounty returns to the board. Check progress with $(cmd)/escort status$()."
+    }
+  ]
+}

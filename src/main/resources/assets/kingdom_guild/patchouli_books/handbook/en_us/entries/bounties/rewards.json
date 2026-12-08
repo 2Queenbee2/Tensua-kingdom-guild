@@ -2,7 +2,7 @@
   "name": "Rewards & the Guild Bonus",
   "icon": "minecraft:gold_ingot",
   "category": "kingdom_guild:bounties",
-  "sortnum": 4,
+  "sortnum": 5,
   "read_by_default": true,
   "pages": [
     {

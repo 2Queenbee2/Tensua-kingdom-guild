@@ -248,6 +248,7 @@ public final class GuildEvents {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post e) {
         if (++tick % 400 == 0) KingdomWatch.tick(e.getServer());
+        if (tick % 20 == 0) com.queenbee.kingdomguild.bounty.EscortService.tick(e.getServer());
         if (tick % 1200 == 0) {
             Dues.tick(e.getServer());
             Leadership.tick(e.getServer());

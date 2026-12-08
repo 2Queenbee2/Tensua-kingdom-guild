@@ -173,6 +173,14 @@ public final class GuildConfig {
         public int rankTolerance = 1;
         public double gatherMinShare = 0.5;
 
+        public String _escortReadme = "Escort duty bounties: the poster pays per length (minutes -> bronze), plus escortBossExtra for a boss fight. "
+                + "After a guard accepts, the poster has escortStartMinutes to run /escort start. One escort post per escortCooldownHours.";
+        public Map<String, Integer> escortPrices = new LinkedHashMap<>(Map.of("10", 20, "30", 50, "60", 90));
+        public int escortBossExtra = 10;
+        public int escortStartMinutes = 5;
+        public int escortCooldownHours = 24;
+        public int escortLeashBlocks = 32;
+        public int escortNoteMaxLength = 60;
         public String _mobRanksReadme = "Per-mob rank overrides for hunts, when the strength formula puts a mob in the wrong rank. Entity id -> rank (F to S); "
                 + "ids ending in * match by prefix. Set in game with /guildadmin mobrank <entity> <rank|clear>.";
         public Map<String, String> mobRanks = new LinkedHashMap<>();

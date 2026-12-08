@@ -23,7 +23,7 @@ import java.util.UUID;
 /** Bounty boards, bounties and items waiting to be collected. Stored in data/kingdom_guild_bounties.dat. */
 public class BountyData extends SavedData {
 
-    public enum Type { HUNT, GATHER }
+    public enum Type { HUNT, GATHER, ESCORT }
 
     /** OPEN = pinned on a board, TAKEN = a player holds the paper, ACTIVE = accepted at reception, COMPLETE = target reached. */
     public enum State { OPEN, TAKEN, ACTIVE, COMPLETE }
@@ -90,6 +90,15 @@ public class BountyData extends SavedData {
         public long created;
         public long expiresAt;          // board deadline (epoch ms), 0 = none
         public long dueAt;              // deadline to finish once taken (epoch ms), 0 = none
+        // escort duty
+        public String note = "";        // what to guard against (escort)
+        public String place = "";       // overworld / nether / end (escort)
+        public boolean boss;            // escort includes a boss fight
+        public long startBy;            // poster must run /escort start before this (epoch ms), 0 = not waiting
+        public boolean running;         // escort timer running
+        public long escortLeft;         // ms of guarding still owed
+        public String retDim = "";      // where the guard was before being teleported
+        public double retX, retY, retZ;
 
         /** "2d 4h", "3h 12m", "45m" */
         public static String left(long ms) {
@@ -101,6 +110,7 @@ public class BountyData extends SavedData {
         }
 
         public String title() {
+            if (type == Type.ESCORT) return "Escort " + posterName + " for " + amount + "m (" + targetName + ")";
             return (type == Type.HUNT ? "Hunt " : "Gather ") + amount + "x " + targetName;
         }
 
@@ -128,6 +138,11 @@ public class BountyData extends SavedData {
             t.putLong("created", created);
             t.putLong("expiresAt", expiresAt);
             t.putLong("dueAt", dueAt);
+            if (type == Type.ESCORT) {
+                t.putString("note", note); t.putString("place", place); t.putBoolean("boss", boss);
+                t.putLong("startBy", startBy); t.putBoolean("running", running); t.putLong("escortLeft", escortLeft);
+                t.putString("retDim", retDim); t.putDouble("retX", retX); t.putDouble("retY", retY); t.putDouble("retZ", retZ);
+            }
             return t;
         }
 
@@ -155,6 +170,9 @@ public class BountyData extends SavedData {
             b.dueAt = t.getLong("dueAt");
             b.slot = t.contains("slot") ? t.getInt("slot") : -1;
             b.created = t.getLong("created");
+            b.note = t.getString("note"); b.place = t.getString("place"); b.boss = t.getBoolean("boss");
+            b.startBy = t.getLong("startBy"); b.running = t.getBoolean("running"); b.escortLeft = t.getLong("escortLeft");
+            b.retDim = t.getString("retDim"); b.retX = t.getDouble("retX"); b.retY = t.getDouble("retY"); b.retZ = t.getDouble("retZ");
             return b;
         }
     }
