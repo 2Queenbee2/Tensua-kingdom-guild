@@ -177,7 +177,7 @@ public class WriteBountyScreen extends AbstractContainerScreen<WriteBountyMenu> 
             PacketDistributor.sendToServer(new com.queenbee.kingdomguild.network.QuoteBountyPayload(type, targetValue(), amountValue(), RANKS[rank]));
     }
 
-    private Component typeLabel() { return Component.literal(type == 0 ? "Type: Hunt" : type == 1 ? "Type: Gather" : "Type: Escort"); }
+    private Component typeLabel() { return Component.literal(type == 0 ? "Type: Hunt" : type == 1 ? "Type: Gather" : "Type: Protect"); }
 
     private Component rankLabel() { return Component.literal("Rank: " + RANKS[rank]); }
 
@@ -236,7 +236,7 @@ public class WriteBountyScreen extends AbstractContainerScreen<WriteBountyMenu> 
             int ox = optX();
             g.fill(ox, y, ox + OPT_W, y + 90, 0xFF2A2018);
             g.fill(ox + 2, y + 2, ox + OPT_W - 2, y + 88, 0xFFEADBB6);
-            g.drawString(font, "Escort options", ox + 6, y + 7, 0xFF3C2414, false);
+            g.drawString(font, "Protection options", ox + 6, y + 7, 0xFF3C2414, false);
         }
     }
 

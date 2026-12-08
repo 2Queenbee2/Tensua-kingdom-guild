@@ -30,7 +30,7 @@ public final class EscortService {
     private static final Map<UUID, Integer> outOfRange = new HashMap<>();   // guard -> seconds spent too far away
 
     public static void register(CommandDispatcher<CommandSourceStack> d) {
-        d.register(Commands.literal("escort")
+        d.register(Commands.literal("protect")
                 .executes(c -> { status(c.getSource().getPlayerOrException()); return 1; })
                 .then(Commands.literal("start").executes(c -> { start(c.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("end").executes(c -> { end(c.getSource().getPlayerOrException()); return 1; }))
@@ -68,8 +68,8 @@ public final class EscortService {
 
     static void start(ServerPlayer poster) {
         BountyData.Bounty b = asPoster(poster.server, poster.getUUID());
-        if (b == null) { poster.sendSystemMessage(red("You don't have an accepted escort bounty waiting.")); return; }
-        if (b.running) { poster.sendSystemMessage(red("Your escort is already running: " + BountyData.Bounty.left(b.escortLeft) + " left.")); return; }
+        if (b == null) { poster.sendSystemMessage(red("You don't have an accepted protection bounty waiting.")); return; }
+        if (b.running) { poster.sendSystemMessage(red("Your protection job is already running: " + BountyData.Bounty.left(b.escortLeft) + " left.")); return; }
         ServerPlayer guard = poster.server.getPlayerList().getPlayer(b.holder);
         if (guard == null) { poster.sendSystemMessage(red(b.holderName + " is offline right now.")); return; }
         b.retDim = guard.level().dimension().location().toString();
@@ -79,25 +79,25 @@ public final class EscortService {
         b.escortLeft = b.amount * 60_000L;
         BountyData.get(poster.server).setDirty();
         guard.teleportTo(poster.serverLevel(), poster.getX(), poster.getY(), poster.getZ(), poster.getYRot(), poster.getXRot());
-        guard.sendSystemMessage(gold("⚔ Escort started! Stay within " + com.queenbee.kingdomguild.GuildConfig.bounties.escortLeashBlocks + " blocks of "
+        guard.sendSystemMessage(gold("⚔ Protection job started! Stay within " + com.queenbee.kingdomguild.GuildConfig.bounties.escortLeashBlocks + " blocks of "
                 + b.posterName + " for " + b.amount + " minutes. Guard against: " + b.note));
-        poster.sendSystemMessage(gold("⚔ Escort started. " + b.holderName + " is guarding you for " + b.amount + " minutes. Use /escort end to finish early (they're still paid)."));
+        poster.sendSystemMessage(gold("⚔ Protection job started. " + b.holderName + " is guarding you for " + b.amount + " minutes. Use /protect end to finish early (they're still paid)."));
     }
 
     static void end(ServerPlayer poster) {
         BountyData.Bounty b = asPoster(poster.server, poster.getUUID());
-        if (b == null || !b.running) { poster.sendSystemMessage(red("You don't have a running escort.")); return; }
+        if (b == null || !b.running) { poster.sendSystemMessage(red("You don't have a running protection job.")); return; }
         complete(poster.server, b, "ended early by " + b.posterName);
     }
 
     static void status(ServerPlayer p) {
         BountyData.Bounty b = asPoster(p.server, p.getUUID());
         if (b == null) b = asGuard(p.server, p.getUUID());
-        if (b == null) { p.sendSystemMessage(red("You're not in an escort.")); return; }
+        if (b == null) { p.sendSystemMessage(red("You're not in a protection job.")); return; }
         String who = p.getUUID().equals(b.poster) ? "Guard: " + b.holderName : "Protecting: " + b.posterName;
         String state = b.running ? BountyData.Bounty.left(b.escortLeft) + " of guarding left"
-                : "waiting for /escort start (" + BountyData.Bounty.left(Math.max(0, b.startBy - System.currentTimeMillis())) + " left)";
-        p.sendSystemMessage(gold("Escort (" + b.amount + "m, " + b.targetName + "). " + who + ". " + state + "."));
+                : "waiting for /protect start (" + BountyData.Bounty.left(Math.max(0, b.startBy - System.currentTimeMillis())) + " left)";
+        p.sendSystemMessage(gold("Protection (" + b.amount + "m, " + b.targetName + "). " + who + ". " + state + "."));
     }
 
     private static void complete(MinecraftServer server, BountyData.Bounty b, String why) {
@@ -108,8 +108,8 @@ public final class EscortService {
         ServerPlayer guard = server.getPlayerList().getPlayer(b.holder);
         ServerPlayer poster = b.poster == null ? null : server.getPlayerList().getPlayer(b.poster);
         updatePaper(guard, b, false);
-        if (guard != null) guard.sendSystemMessage(gold("⚔ Escort complete (" + why + ")! Hand the paper to the receptionist for your reward."));
-        if (poster != null) poster.sendSystemMessage(gold("⚔ Your escort is complete (" + why + "). Thanks for using the guild."));
+        if (guard != null) guard.sendSystemMessage(gold("⚔ Protection job complete (" + why + ")! Hand the paper to the receptionist for your reward."));
+        if (poster != null) poster.sendSystemMessage(gold("⚔ Your protection job is complete (" + why + "). Thanks for using the guild."));
     }
 
     /** Back on the board (or refunded if the boards are full); the guard's paper is taken back. */
@@ -123,10 +123,10 @@ public final class EscortService {
         updatePaper(guard, b, true);
         outOfRange.remove(b.holder);
         boolean back = BountyService.requeue(server, b);
-        if (!back) BountyService.refundToPoster(server, b, "the escort failed and the boards are full");
+        if (!back) BountyService.refundToPoster(server, b, "the protection job failed and the boards are full");
         String where = back ? " It's back on the board." : " The boards were full, so the reward went back to its poster.";
-        if (guard != null) guard.sendSystemMessage(red("Escort failed: " + why + "." + where));
-        if (poster != null) poster.sendSystemMessage(red("Your escort failed: " + why + "." + where));
+        if (guard != null) guard.sendSystemMessage(red("Protection job failed: " + why + "." + where));
+        if (poster != null) poster.sendSystemMessage(red("Your protection job failed: " + why + "." + where));
     }
 
     /** Called when any player dies. */
@@ -168,7 +168,7 @@ public final class EscortService {
             b.escortLeft -= 1000;
             data.setDirty();
             if (b.escortLeft <= 0) complete(server, b, "time's up");
-            else if (b.escortLeft % 60_000 == 0) guard.displayClientMessage(Component.literal("Escort: " + BountyData.Bounty.left(b.escortLeft) + " left").withStyle(ChatFormatting.GOLD), true);
+            else if (b.escortLeft % 60_000 == 0) guard.displayClientMessage(Component.literal("Protection: " + BountyData.Bounty.left(b.escortLeft) + " left").withStyle(ChatFormatting.GOLD), true);
         }
     }
 

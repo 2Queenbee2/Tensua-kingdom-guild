@@ -110,7 +110,7 @@ public class BountyData extends SavedData {
         }
 
         public String title() {
-            if (type == Type.ESCORT) return "Escort " + posterName + " for " + amount + "m (" + targetName + ")";
+            if (type == Type.ESCORT) return "Protect " + posterName + " for " + amount + "m (" + targetName + ")";
             return (type == Type.HUNT ? "Hunt " : "Gather ") + amount + "x " + targetName;
         }
 

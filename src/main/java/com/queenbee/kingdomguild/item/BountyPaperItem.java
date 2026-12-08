@@ -142,7 +142,7 @@ public class BountyPaperItem extends Item {
 
     public static String summary(ItemStack s) {
         CompoundTag d = data(s);
-        if ("ESCORT".equals(d.getString("type"))) return "Escort " + d.getString("posterName") + " (" + d.getInt("amount") + "m)";
+        if ("ESCORT".equals(d.getString("type"))) return "Protect " + d.getString("posterName") + " (" + d.getInt("amount") + "m)";
         return ("HUNT".equals(d.getString("type")) ? "Hunt " : "Gather ") + targetName(d) + ": "
                 + Math.min(d.getInt("progress"), d.getInt("amount")) + " / " + d.getInt("amount");
     }
@@ -170,7 +170,7 @@ public class BountyPaperItem extends Item {
 
     public static String titleOf(ItemStack s) {
         CompoundTag d = data(s);
-        if ("ESCORT".equals(d.getString("type"))) return "Escort " + d.getString("posterName") + " for " + d.getInt("amount") + "m";
+        if ("ESCORT".equals(d.getString("type"))) return "Protect " + d.getString("posterName") + " for " + d.getInt("amount") + "m";
         return ("HUNT".equals(d.getString("type")) ? "Hunt " : "Gather ") + d.getInt("amount") + "x " + targetName(d);
     }
 
@@ -199,7 +199,7 @@ public class BountyPaperItem extends Item {
         switch (st) {
             case SIGNED -> tip.add(Component.literal("Pin it on a bounty board.").withStyle(ChatFormatting.AQUA));
             case TAKEN -> tip.add(Component.literal("Hand it to a receptionist to accept.").withStyle(ChatFormatting.AQUA));
-            case ACTIVE -> tip.add(escort ? Component.literal("Waiting for the poster's /escort start, or guarding (/escort status)").withStyle(ChatFormatting.YELLOW)
+            case ACTIVE -> tip.add(escort ? Component.literal("Waiting for the poster's /protect start, or guarding (/protect status)").withStyle(ChatFormatting.YELLOW)
                     : Component.literal("Progress: " + Math.min(d.getInt("progress"), d.getInt("amount")) + " / " + d.getInt("amount")).withStyle(ChatFormatting.YELLOW));
             case COMPLETE -> tip.add(Component.literal("COMPLETED - return to a receptionist").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
             default -> {}

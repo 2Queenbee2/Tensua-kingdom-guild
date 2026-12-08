@@ -177,14 +177,14 @@ public final class BountyService {
         EscortSpec spec = EscortSpec.parse(target);
         String problem = null;
         long price = escortPrice(amount, spec.boss());
-        lines.add("Escort duty: guard you for " + amount + " minutes");
+        lines.add("Protection duty: guard you for " + amount + " minutes");
         lines.add("Place: " + placeLabel(spec.place()) + (spec.boss() ? ", boss fight" : ""));
         int maxNote = Math.max(10, GuildConfig.bounties.escortNoteMaxLength);
         if (spec.note().length() < 3) problem = "Describe what the guard is protecting you from (e.g. a raid on my base).";
         else if (spec.note().length() > maxNote) problem = "Keep the description under " + maxNote + " characters.";
-        if (problem == null && price < 0) problem = "Escorts last " + String.join(", ", GuildConfig.bounties.escortPrices.keySet()) + " minutes.";
+        if (problem == null && price < 0) problem = "Protection jobs last " + String.join(", ", GuildConfig.bounties.escortPrices.keySet()) + " minutes.";
         if (problem == null && rankIndex(rank) < 0) problem = "Pick a rank from F to S.";
-        if (problem == null) { long wait = sameTargetWait(p, ESCORT_ID); if (wait > 0) problem = "You can post another escort bounty in " + BountyData.Bounty.left(wait) + "."; }
+        if (problem == null) { long wait = sameTargetWait(p, ESCORT_ID); if (wait > 0) problem = "You can post another protection bounty in " + BountyData.Bounty.left(wait) + "."; }
         ListTag rewards = new ListTag();
         List<String> parts = new ArrayList<>();
         for (int i = 0; i < menu.rewards.getContainerSize(); i++) {
@@ -202,7 +202,7 @@ public final class BountyService {
             lines.add("Your reward: " + (rewards.isEmpty() ? "none yet" : value == 0 ? "can't be priced" : "about " + coinText(value)));
             if (value > 0) lines.add("Guild bonus: +" + coinText(bonusValue(Math.min(value, price))));
             if (problem == null && rewards.isEmpty()) problem = "Put at least one reward in the reward slots.";
-            if (problem == null && value < price) problem = "An escort of " + amount + " minutes" + (spec.boss() ? " with a boss fight" : "") + " costs " + coinText(price) + ". Add more to the reward.";
+            if (problem == null && value < price) problem = "A protection job of " + amount + " minutes" + (spec.boss() ? " with a boss fight" : "") + " costs " + coinText(price) + ". Add more to the reward.";
         }
         return new Quote(lines, problem, BountyData.Type.ESCORT, ESCORT_ID, spec.display(), "", rewards, parts);
     }
@@ -421,7 +421,7 @@ public final class BountyService {
         CompoundTag d = BountyPaperItem.data(paper);
         long sameWait = sameTargetWait(p, d.getString("target"));
         if (sameWait > 0) {
-            p.sendSystemMessage(red(ESCORT_ID.equals(d.getString("target")) ? "You can post another escort bounty in " + BountyData.Bounty.left(sameWait) + "."
+            p.sendSystemMessage(red(ESCORT_ID.equals(d.getString("target")) ? "You can post another protection bounty in " + BountyData.Bounty.left(sameWait) + "."
                     : sameTargetMessage(d.getString("targetName"), sameWait)));
             return;
         }
@@ -501,8 +501,8 @@ public final class BountyService {
         if (com.queenbee.kingdomguild.Dues.overdue(p)) { p.sendSystemMessage(red(com.queenbee.kingdomguild.Dues.overdueMessage(p))); return; }
         if (p.getUUID().equals(b.poster) && !SELF_TAKE) { p.sendSystemMessage(red("You can't take your own bounty. Withdraw it instead.")); return; }
         if (b.type == BountyData.Type.ESCORT) {
-            if (asParty) { p.sendSystemMessage(red("Escort duty is solo only.")); return; }
-            if (b.poster == null || p.server.getPlayerList().getPlayer(b.poster) == null) { p.sendSystemMessage(red(b.posterName + " is offline. Escort bounties can only be taken while the poster is online.")); return; }
+            if (asParty) { p.sendSystemMessage(red("Protection duty is solo only.")); return; }
+            if (b.poster == null || p.server.getPlayerList().getPlayer(b.poster) == null) { p.sendSystemMessage(red(b.posterName + " is offline. Protection bounties can only be taken while the poster is online.")); return; }
         }
         GuildData.Guild g = GuildData.get(p.server).guild(b.guild);
         GuildData.Party party = null;
@@ -569,7 +569,7 @@ public final class BountyService {
         ServerPlayer escortPoster = null;
         if (b.type == BountyData.Type.ESCORT) {
             escortPoster = b.poster == null ? null : p.server.getPlayerList().getPlayer(b.poster);
-            if (escortPoster == null) { p.sendSystemMessage(red(b.posterName + " is offline. Escorts can only be accepted while the poster is online.")); return; }
+            if (escortPoster == null) { p.sendSystemMessage(red(b.posterName + " is offline. Protection jobs can only be accepted while the poster is online.")); return; }
         }
         b.state = BountyData.State.ACTIVE;
         b.holder = p.getUUID();
@@ -579,7 +579,7 @@ public final class BountyService {
             b.running = false;
             b.escortLeft = 0;
             b.startBy = System.currentTimeMillis() + Math.max(1, GuildConfig.bounties.escortStartMinutes) * 60_000L;
-            escortPoster.sendSystemMessage(Component.literal("⚔ " + b.holderName + " accepted your escort bounty (" + b.amount + " minutes). Run /escort start within "
+            escortPoster.sendSystemMessage(Component.literal("⚔ " + b.holderName + " accepted your protection bounty (" + b.amount + " minutes). Run /protect start within "
                     + GuildConfig.bounties.escortStartMinutes + " minutes, or it goes back on the board.").withStyle(ChatFormatting.GOLD));
         }
         // solo or party was decided when the bounty was taken from the board
@@ -602,7 +602,7 @@ public final class BountyService {
         }
         updateGather(p);
         if (b.type == BountyData.Type.ESCORT) {
-            p.sendSystemMessage(green("Escort accepted. " + b.posterName + " has " + GuildConfig.bounties.escortStartMinutes
+            p.sendSystemMessage(green("Protection job accepted. " + b.posterName + " has " + GuildConfig.bounties.escortStartMinutes
                     + " minutes to start it. You'll be teleported to them when they do. Guard against: " + b.note));
             return;
         }
@@ -616,7 +616,7 @@ public final class BountyService {
         BountyData data = BountyData.get(p.server);
         BountyData.Bounty b = data.bounties.get(BountyPaperItem.bountyId(paper));
         if (b.type == BountyData.Type.ESCORT && b.state != BountyData.State.COMPLETE) {
-            p.sendSystemMessage(red(b.running ? "The escort isn't over yet: " + BountyData.Bounty.left(b.escortLeft) + " of guarding left." : "The escort hasn't been done yet."));
+            p.sendSystemMessage(red(b.running ? "The protection job isn't over yet: " + BountyData.Bounty.left(b.escortLeft) + " of guarding left." : "The protection job hasn't been done yet."));
             return;
         }
         if (b.type == BountyData.Type.HUNT && b.progress < b.amount) { p.sendSystemMessage(red("Not done yet: " + b.progress + " / " + b.amount + " " + b.targetName + ".")); return; }

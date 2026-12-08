@@ -173,8 +173,8 @@ public final class GuildConfig {
         public int rankTolerance = 1;
         public double gatherMinShare = 0.5;
 
-        public String _escortReadme = "Escort duty bounties: the poster pays per length (minutes -> bronze), plus escortBossExtra for a boss fight. "
-                + "After a guard accepts, the poster has escortStartMinutes to run /escort start. One escort post per escortCooldownHours.";
+        public String _escortReadme = "Protection duty bounties: the poster pays per length (minutes -> bronze), plus escortBossExtra for a boss fight. "
+                + "After a guard accepts, the poster has escortStartMinutes to run /protect start. One protection job post per escortCooldownHours.";
         public Map<String, Integer> escortPrices = new LinkedHashMap<>(Map.of("10", 20, "30", 50, "60", 90));
         public int escortBossExtra = 10;
         public int escortStartMinutes = 5;
