@@ -409,12 +409,12 @@ public final class BountyService {
         BountyData data = BountyData.get(p.server);
         if (data.onBoard(board.id).size() >= board.capacity()) { p.sendSystemMessage(red("This board is full.")); return; }
         // posting cycle: after postsPerCycle bounties, wait postCooldownHours (real time)
-        long until = com.queenbee.kingdomguild.GuildService.bypass(p) ? 0 : data.postCooldown.getOrDefault(p.getUUID(), 0L);
+        long until = com.queenbee.kingdomguild.GuildService.bypass(p) || GuildConfig.bounties.postsPerCycle <= 0 ? 0 : data.postCooldown.getOrDefault(p.getUUID(), 0L);
         if (until > System.currentTimeMillis()) {
             p.sendSystemMessage(red("You've posted your " + GuildConfig.bounties.postsPerCycle + " bounties. You can post again in " + BountyData.Bounty.left(until - System.currentTimeMillis()) + "."));
             return;
         } else if (until > 0) { data.postCooldown.remove(p.getUUID()); data.postCount.remove(p.getUUID()); }
-        if (data.countPostedBy(p.getUUID()) >= GuildConfig.bounties.maxPostedPerPlayer) {
+        if (GuildConfig.bounties.maxPostedPerPlayer > 0 && data.countPostedBy(p.getUUID()) >= GuildConfig.bounties.maxPostedPerPlayer) {
             p.sendSystemMessage(red("You already have " + GuildConfig.bounties.maxPostedPerPlayer + " bounties posted."));
             return;
         }
@@ -450,7 +450,7 @@ public final class BountyService {
         cnt[0]++;
         String cycleNote = "";
         int perCycle = Math.max(1, GuildConfig.bounties.postsPerCycle);
-        if (GuildConfig.bounties.postCooldownHours > 0) {
+        if (GuildConfig.bounties.postsPerCycle > 0 && GuildConfig.bounties.postCooldownHours > 0) {
             if (cnt[0] >= perCycle) {
                 data.postCooldown.put(p.getUUID(), System.currentTimeMillis() + GuildConfig.bounties.postCooldownHours * 3_600_000L);
                 data.postCount.remove(p.getUUID());

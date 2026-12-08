@@ -150,8 +150,8 @@ public final class GuildConfig {
         public String _huntBlacklistReadme = "Creatures that can't be hunted (not offered, not accepted). Entity ids; entries ending in * match by prefix, e.g. beyond_gacha_c:* for a whole mod.";
         public List<String> huntBlacklist = new ArrayList<>(List.of("beyond_gacha_c:*"));
         public boolean postRequiresSameKingdom = true;
-        public int maxPostedPerPlayer = 3;
-        public int postsPerCycle = 3;             // after posting this many, a player waits postCooldownHours before posting again
+        public int maxPostedPerPlayer = 0;        // 0 = no limit on how many bounties a player can have up
+        public int postsPerCycle = 0;             // 0 = no posting cycle             // after posting this many, a player waits postCooldownHours before posting again
         public int postCooldownHours = 24;
         public int sameTargetCooldownHours = 24;   // a poster can't post another bounty for the same item/creature for this long
         public int maxActivePerPlayer = 3;
