@@ -16,7 +16,7 @@ import java.util.UUID;
 
 public final class GuildNetwork {
     public static void register(RegisterPayloadHandlersEvent e) {
-        PayloadRegistrar r = e.registrar("4");
+        PayloadRegistrar r = e.registrar("5");
         r.playToClient(OpenCardPayload.TYPE, OpenCardPayload.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> ClientHandlers.openCard(p)));
         r.playToClient(OpenReceptionPayload.TYPE, OpenReceptionPayload.CODEC,
