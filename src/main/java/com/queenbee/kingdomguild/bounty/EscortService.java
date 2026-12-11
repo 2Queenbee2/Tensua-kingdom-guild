@@ -28,6 +28,14 @@ import java.util.UUID;
  */
 public final class EscortService {
     private static final Map<UUID, Integer> outOfRange = new HashMap<>();   // guard -> seconds spent too far away
+    private static final Map<String, Integer> countdown = new HashMap<>();  // bounty id -> seconds until the guard is teleported
+    private static final int COUNTDOWN = 5;
+
+    private static void title(ServerPlayer p, String big, String small, ChatFormatting color) {
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(0, 25, 5));
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(Component.literal(small).withStyle(ChatFormatting.WHITE)));
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(Component.literal(big).withStyle(color, ChatFormatting.BOLD)));
+    }
 
     public static void register(CommandDispatcher<CommandSourceStack> d) {
         d.register(Commands.literal("protect")
@@ -72,6 +80,22 @@ public final class EscortService {
         if (b.running) { poster.sendSystemMessage(red("Your protection job is already running: " + BountyData.Bounty.left(b.escortLeft) + " left.")); return; }
         ServerPlayer guard = poster.server.getPlayerList().getPlayer(b.holder);
         if (guard == null) { poster.sendSystemMessage(red(b.holderName + " is offline right now.")); return; }
+        if (countdown.containsKey(b.id)) { poster.sendSystemMessage(red(b.holderName + " is already on the way.")); return; }
+        countdown.put(b.id, COUNTDOWN);
+        title(guard, "Teleporting in " + COUNTDOWN, "to " + b.posterName + " for your protection job", ChatFormatting.GOLD);
+        guard.sendSystemMessage(gold("⚔ " + b.posterName + " started the protection job. You'll be teleported to them in " + COUNTDOWN + " seconds."));
+        poster.sendSystemMessage(gold("⚔ " + b.holderName + " will be teleported to you in " + COUNTDOWN + " seconds."));
+    }
+
+    /** End of the countdown: teleport the guard and start the clock. */
+    private static void arrive(MinecraftServer server, BountyData.Bounty b) {
+        ServerPlayer guard = server.getPlayerList().getPlayer(b.holder);
+        ServerPlayer poster = b.poster == null ? null : server.getPlayerList().getPlayer(b.poster);
+        if (guard == null || poster == null) {
+            if (poster != null) poster.sendSystemMessage(red(b.holderName + " went offline. Run /protect start again when they're back."));
+            if (guard != null) guard.sendSystemMessage(red(b.posterName + " went offline, so the teleport was cancelled."));
+            return;
+        }
         b.retDim = guard.level().dimension().location().toString();
         b.retX = guard.getX(); b.retY = guard.getY(); b.retZ = guard.getZ();
         b.running = true;
@@ -79,6 +103,7 @@ public final class EscortService {
         b.escortLeft = b.amount * 60_000L;
         BountyData.get(poster.server).setDirty();
         guard.teleportTo(poster.serverLevel(), poster.getX(), poster.getY(), poster.getZ(), poster.getYRot(), poster.getXRot());
+        title(guard, "Protect " + b.posterName, "Stay within " + com.queenbee.kingdomguild.GuildConfig.bounties.escortLeashBlocks + " blocks for " + b.amount + " minutes", ChatFormatting.GOLD);
         guard.sendSystemMessage(gold("⚔ Protection job started! Stay within " + com.queenbee.kingdomguild.GuildConfig.bounties.escortLeashBlocks + " blocks of "
                 + b.posterName + " for " + b.amount + " minutes. Guard against: " + b.note));
         poster.sendSystemMessage(gold("⚔ Protection job started. " + b.holderName + " is guarding you for " + b.amount + " minutes. Use /protect end to finish early (they're still paid)."));
@@ -122,6 +147,7 @@ public final class EscortService {
         }
         updatePaper(guard, b, true);
         outOfRange.remove(b.holder);
+        countdown.remove(b.id);
         boolean back = BountyService.requeue(server, b);
         if (!back) BountyService.refundToPoster(server, b, "the protection job failed and the boards are full");
         String where = back ? " It's back on the board." : " The boards were full, so the reward went back to its poster.";
@@ -146,6 +172,17 @@ public final class EscortService {
         for (BountyData.Bounty b : new ArrayList<>(data.bounties.values())) {
             if (b.type != BountyData.Type.ESCORT || b.state != BountyData.State.ACTIVE) continue;
             if (!b.running) {
+                Integer secs = countdown.get(b.id);
+                if (secs != null) {
+                    secs--;
+                    if (secs <= 0) { countdown.remove(b.id); arrive(server, b); }
+                    else {
+                        countdown.put(b.id, secs);
+                        ServerPlayer g = server.getPlayerList().getPlayer(b.holder);
+                        if (g != null) title(g, "Teleporting in " + secs, "to " + b.posterName + " for your protection job", ChatFormatting.GOLD);
+                    }
+                    continue;
+                }
                 if (b.startBy > 0 && now > b.startBy) fail(server, b, b.posterName + " didn't start it in time", false);
                 continue;
             }

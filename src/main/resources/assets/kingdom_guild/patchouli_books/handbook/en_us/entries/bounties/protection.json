@@ -20,11 +20,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "The guard is then teleported to the poster and must stay within 32 blocks. Wander off and you're pulled back. Time only counts while you're together.$(br2)When time's up, hand the paper in for the reward. The poster can $(cmd)/protect end$() early and still pays."
+      "text": "A 5-second countdown appears on the guard's screen, then they're teleported to the poster and must stay within 32 blocks. Wander off and you're pulled back. Time only counts while you're together."
     },
     {
       "type": "patchouli:text",
-      "text": "If either of you dies, the job fails. The guard is sent back and the bounty returns to the board. Check progress with $(cmd)/protect status$()."
+      "text": "When time's up, hand the paper in for the reward. The poster can $(cmd)/protect end$() early and still pays.$(br2)If either of you dies, the job fails. The guard is sent back and the bounty returns to the board. Check progress with $(cmd)/protect status$()."
     }
   ]
 }
