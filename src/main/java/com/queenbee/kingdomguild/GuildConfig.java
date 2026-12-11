@@ -74,6 +74,8 @@ public final class GuildConfig {
         public String _viceReadme = "Every guild with 2+ members needs a vice master (named by the master with /guild vice). Without one for viceDeadlineHours the top contributor is picked. "
                 + "The vice takes over when the master leaves or hasn't logged in for masterInactiveDays.";
         public int viceDeadlineHours = 72;
+        public String _warReadme = "warForcesPvp: while two kingdoms are at war (Tensura Kingdoms), their members and joined allies can always hurt each other, even on a PvE server or with PvP flags off.";
+        public boolean warForcesPvp = true;
         public int masterInactiveDays = 14;
         public int maxPartySize = 5;
         public boolean trialRanksRequireGodMode = true;            // SS / SSS only for players with OWASkillLock God Mode
