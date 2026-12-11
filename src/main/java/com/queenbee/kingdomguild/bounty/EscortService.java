@@ -28,7 +28,7 @@ import java.util.UUID;
  */
 public final class EscortService {
     private static final Map<UUID, Integer> outOfRange = new HashMap<>();   // guard -> seconds spent too far away
-    private static final Map<String, Integer> countdown = new HashMap<>();  // bounty id -> seconds until the guard is teleported
+    private static final Map<UUID, Integer> countdown = new HashMap<>();  // bounty id -> seconds until the guard is teleported
     private static final int COUNTDOWN = 5;
 
     private static void title(ServerPlayer p, String big, String small, ChatFormatting color) {
