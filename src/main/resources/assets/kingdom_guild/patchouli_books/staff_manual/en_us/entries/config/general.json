@@ -15,7 +15,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)viceDeadlineHours$() (72), $(l)masterInactiveDays$() (14)"
+      "text": "$(li)$(l)viceDeadlineHours$() (72), $(l)masterInactiveDays$() (14)$(li)$(l)warForcesPvp$(): forced PvP between warring kingdoms (true)"
     }
   ]
 }

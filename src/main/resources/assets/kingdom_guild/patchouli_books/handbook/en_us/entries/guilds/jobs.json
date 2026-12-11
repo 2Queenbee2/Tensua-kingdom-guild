@@ -2,7 +2,7 @@
   "name": "Kingdom Jobs",
   "icon": "minecraft:iron_pickaxe",
   "category": "kingdom_guild:guilds",
-  "sortnum": 5,
+  "sortnum": 6,
   "read_by_default": true,
   "pages": [
     {

@@ -1,0 +1,17 @@
+{
+  "name": "Kingdom Wars",
+  "icon": "minecraft:netherite_sword",
+  "category": "kingdom_guild:guilds",
+  "sortnum": 5,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The server is PvE, except during a $(l)kingdom war$().$(br2)When a kingdom declares war, PvP is $(l)forced on$() between the two sides, and any allies who join them. Members can attack each other anywhere, whatever their PvP flag says."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Everyone else stays protected, and PvP between friends stays off.$(br2)You'll get a message when a war starts and when it ends, and a reminder if you log in mid-war."
+    }
+  ]
+}
