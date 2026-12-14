@@ -1,0 +1,17 @@
+{
+  "name": "Boards & Receptionists in Claims",
+  "icon": "minecraft:item_frame",
+  "category": "kingdom_guild:commands",
+  "sortnum": 6,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Bounty boards, their pinned papers and receptionist NPCs work inside FTB Chunks claims for everyone, so travelling adventurers don't need claim access."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Only those are open; the rest of the claim stays protected. Posting is limited to the guild's members and its kingdom's members."
+    }
+  ]
+}

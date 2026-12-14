@@ -404,7 +404,11 @@ public final class BountyService {
         if (com.queenbee.kingdomguild.Dues.overdue(p)) { p.sendSystemMessage(red(com.queenbee.kingdomguild.Dues.overdueMessage(p))); return; }
         if (GuildConfig.bounties.postRequiresSameKingdom && g.kingdom != null) {
             Optional<KingdomsBridge.KingdomInfo> k = KingdomsBridge.of(p.getUUID());
-            if (k.isEmpty() || !k.get().id().equals(g.kingdom)) { p.sendSystemMessage(red("Only members of this guild's kingdom can post bounties here.")); return; }
+            boolean ownKingdom = k.isPresent() && k.get().id().equals(g.kingdom);
+            if (!ownKingdom && !g.members.contains(p.getUUID()) && !com.queenbee.kingdomguild.GuildService.bypass(p)) {
+                p.sendSystemMessage(red("Only members of " + g.name + " or its kingdom can post bounties here. Anyone with a guild license can take them."));
+                return;
+            }
         }
         BountyData data = BountyData.get(p.server);
         if (data.onBoard(board.id).size() >= board.capacity()) { p.sendSystemMessage(red("This board is full.")); return; }

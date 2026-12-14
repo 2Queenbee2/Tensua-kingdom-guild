@@ -63,7 +63,7 @@ public final class GuildEvents {
 
     // ---------- receptionists ----------
 
-    @SubscribeEvent(priority = EventPriority.HIGH)
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onInteract(PlayerInteractEvent.EntityInteract e) {
         if (e.getHand() != InteractionHand.MAIN_HAND) return;
         Player player = e.getEntity();

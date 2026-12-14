@@ -20,7 +20,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "You need a guild license, and you must be in the guild's kingdom.$(br2)To clear a written paper before pinning it, sneak and use it. The reward comes back."
+      "text": "You need a guild license, and you must be a member of that guild or of its kingdom. Travelling adventurers can still take bounties from any board.$(br2)To clear a written paper before pinning it, sneak and use it. The reward comes back."
     }
   ]
 }
