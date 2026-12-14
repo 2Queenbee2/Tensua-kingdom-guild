@@ -1,0 +1,17 @@
+{
+  "name": "Spud's Shops in Claims",
+  "icon": "minecraft:barrel",
+  "category": "kingdom_guild:commands",
+  "sortnum": 5,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Anyone can right-click Spud's shop blocks (spudaciousshops) inside FTB Chunks claims, so players can buy without being given claim access."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Only the shop blocks are open. Chests, doors and breaking blocks stay protected, and the shop itself still decides who can restock or edit it."
+    }
+  ]
+}
