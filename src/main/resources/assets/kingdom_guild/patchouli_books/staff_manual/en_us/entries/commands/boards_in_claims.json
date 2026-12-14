@@ -7,7 +7,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Bounty boards, their pinned papers and receptionist NPCs work inside FTB Chunks claims for everyone, so travelling adventurers don't need claim access."
+      "text": "Bounty boards, their pinned papers and receptionist NPCs work inside FTB Chunks and Flan claims for everyone, so travelling adventurers don't need claim access. Flan may still show its no-permission message, but the board or receptionist opens."
     },
     {
       "type": "patchouli:text",

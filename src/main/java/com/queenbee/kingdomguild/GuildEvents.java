@@ -63,7 +63,7 @@ public final class GuildEvents {
 
     // ---------- receptionists ----------
 
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)   // still works where claim mods (FTB Chunks, Flan) block clicks
     public static void onInteract(PlayerInteractEvent.EntityInteract e) {
         if (e.getHand() != InteractionHand.MAIN_HAND) return;
         Player player = e.getEntity();

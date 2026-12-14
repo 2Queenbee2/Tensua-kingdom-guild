@@ -23,7 +23,7 @@ import java.util.UUID;
 
 public final class BountyEvents {
 
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)   // still works where claim mods (FTB Chunks, Flan) block clicks
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock e) {
         if (e.getLevel().isClientSide()) {
             // still cancel on the client so nothing else happens (doors, chests...) - the server decides the rest
@@ -99,7 +99,7 @@ public final class BountyEvents {
     }
 
     /** Clicking a pinned paper works like clicking the board; the frames can't be broken or turned. */
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)   // still works where claim mods (FTB Chunks, Flan) block clicks
     public static void onFrameInteract(PlayerInteractEvent.EntityInteract e) {
         if (!(e.getTarget() instanceof net.minecraft.world.entity.decoration.ItemFrame frame)) return;
         UUID boardId = BoardVisuals.boardOf(frame);
@@ -118,7 +118,7 @@ public final class BountyEvents {
         BountyService.openBoard(p, board);
     }
 
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)   // still works where claim mods (FTB Chunks, Flan) block clicks
     public static void onFrameAttack(net.neoforged.neoforge.event.entity.player.AttackEntityEvent e) {
         if (e.getTarget() instanceof net.minecraft.world.entity.decoration.ItemFrame frame && BoardVisuals.boardOf(frame) != null) e.setCanceled(true);
     }
