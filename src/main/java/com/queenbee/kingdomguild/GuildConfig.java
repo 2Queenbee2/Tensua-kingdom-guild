@@ -163,6 +163,27 @@ public final class GuildConfig {
                 + "guildBonusPercent: on completion the guild pays this share of the reward's coin value on top, in coins, to whoever completes it.";
         public java.util.Map<String, Long> coinValues = new java.util.LinkedHashMap<>();
         public long minRewardValue = 10;
+        public String _autoReadme = "Guild bounties: guilds staff switch on with /guildadmin autobounties <guild> on post autoPerDay bounties of their own each day, at random times, "
+                + "paid by the guild (nobody's coins), worth autoRewardMultiplier x the market price. They stay up autoBoardHours. "
+                + "autoHunts / autoGathers: what they can ask for - target id, min and max amount (10-256), and optionally a rank (empty = worked out from the mob or reward).";
+        public int autoPerDay = 6;
+        public double autoRewardMultiplier = 1.5;
+        public int autoBoardHours = 24;
+        public java.util.List<AutoEntry> autoHunts = new java.util.ArrayList<>(java.util.List.of(
+                new AutoEntry("minecraft:zombie", 10, 30), new AutoEntry("minecraft:skeleton", 10, 30), new AutoEntry("minecraft:spider", 10, 25),
+                new AutoEntry("minecraft:creeper", 10, 20), new AutoEntry("minecraft:enderman", 10, 16), new AutoEntry("minecraft:witch", 10, 15),
+                new AutoEntry("minecraft:slime", 10, 25), new AutoEntry("minecraft:drowned", 10, 20), new AutoEntry("minecraft:pillager", 10, 15),
+                new AutoEntry("minecraft:blaze", 10, 20), new AutoEntry("minecraft:magma_cube", 10, 20), new AutoEntry("minecraft:wither_skeleton", 10, 15)));
+        public java.util.List<AutoEntry> autoGathers = new java.util.ArrayList<>(java.util.List.of(
+                new AutoEntry("minecraft:oak_log", 32, 64), new AutoEntry("minecraft:cobblestone", 64, 128), new AutoEntry("minecraft:wheat", 32, 64),
+                new AutoEntry("minecraft:coal", 32, 64), new AutoEntry("minecraft:iron_ingot", 16, 32), new AutoEntry("minecraft:gold_ingot", 10, 24),
+                new AutoEntry("minecraft:redstone", 32, 64), new AutoEntry("minecraft:leather", 16, 32), new AutoEntry("minecraft:string", 16, 32),
+                new AutoEntry("minecraft:bone", 16, 32), new AutoEntry("minecraft:sugar_cane", 32, 64), new AutoEntry("minecraft:glowstone_dust", 16, 32)));
+        public static class AutoEntry {
+            public String target = ""; public int min = 10, max = 32; public String rank = "";
+            public AutoEntry() {}
+            AutoEntry(String t, int a, int b) { target = t; min = a; max = b; }
+        }
         public double guildBonusPercent = 0.10;
         public String _huntReadme = "Hunt pricing by mob strength (max health + 2x attack damage). Each tier: the mob's rank, the strongest mob it covers (maxStrength), "
                 + "the lowest reward per kill (minPerKill) and the market price per kill (fairPerKill), in bronze. A hunt must pay at least minPerKill x amount. "

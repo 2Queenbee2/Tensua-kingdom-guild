@@ -188,6 +188,9 @@ public class BountyData extends SavedData {
     public final Map<UUID, Long> postCooldown = new HashMap<>();
     /** "poster|target" -> when that poster may post a bounty for that item/creature again. */
     public final Map<String, Long> sameTarget = new HashMap<>();
+    /** Guild-posted daily bounties: the day they were planned for, and when each guild's remaining ones go up. */
+    public String autoDay = "";
+    public final Map<UUID, List<Long>> autoTimes = new HashMap<>();
 
     public static BountyData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -270,6 +273,12 @@ public class BountyData extends SavedData {
         }
         CompoundTag st = tag.getCompound("sameTarget");
         for (String k : st.getAllKeys()) d.sameTarget.put(k, st.getLong(k));
+        d.autoDay = tag.getString("autoDay");
+        CompoundTag at = tag.getCompound("autoTimes");
+        for (String k : at.getAllKeys()) try {
+            List<Long> l = new ArrayList<>(); for (long v : at.getLongArray(k)) l.add(v);
+            d.autoTimes.put(UUID.fromString(k), l);
+        } catch (Exception ignored) {}
         return d;
     }
 
@@ -302,6 +311,10 @@ public class BountyData extends SavedData {
         CompoundTag st = new CompoundTag();
         sameTarget.forEach(st::putLong);
         tag.put("sameTarget", st);
+        tag.putString("autoDay", autoDay);
+        CompoundTag at = new CompoundTag();
+        autoTimes.forEach((g, l) -> at.putLongArray(g.toString(), l.stream().mapToLong(Long::longValue).toArray()));
+        tag.put("autoTimes", at);
         return tag;
     }
 }

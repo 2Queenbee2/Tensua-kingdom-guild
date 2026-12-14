@@ -101,6 +101,7 @@ public class GuildData extends SavedData {
         public int exp;
         public long created;
         public long renamed;
+        public boolean autoBounties;            // staff guild: the guild posts its own daily bounties
         public final Set<UUID> members = new LinkedHashSet<>();
         public UUID vice;                       // vice master: takes over if the master leaves or goes inactive
         public String viceName = "";
@@ -119,6 +120,7 @@ public class GuildData extends SavedData {
             t.putInt("exp", exp);
             t.putLong("created", created);
             t.putLong("renamed", renamed);
+            t.putBoolean("autoBounties", autoBounties);
             ListTag l = new ListTag();
             for (UUID u : members) l.add(StringTag.valueOf(u.toString()));
             t.put("members", l);
@@ -143,6 +145,7 @@ public class GuildData extends SavedData {
             g.exp = t.getInt("exp");
             g.created = t.getLong("created");
             g.renamed = t.getLong("renamed");
+            g.autoBounties = t.getBoolean("autoBounties");
             ListTag l = t.getList("members", Tag.TAG_STRING);
             for (int i = 0; i < l.size(); i++) {
                 try { g.members.add(UUID.fromString(l.getString(i))); } catch (IllegalArgumentException ignored) {}

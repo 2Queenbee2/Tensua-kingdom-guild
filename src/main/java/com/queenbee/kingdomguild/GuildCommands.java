@@ -88,6 +88,11 @@ public final class GuildCommands {
         LiteralArgumentBuilder<CommandSourceStack> admin = Commands.literal("guildadmin").requires(perm(GuildPermissions.ADMIN));
         admin.then(Commands.literal("guide").executes(c -> { Guidebooks.give(c.getSource().getPlayerOrException(), Guidebooks.STAFF); return 1; })
                 .then(Commands.argument("player", EntityArgument.player()).executes(c -> { Guidebooks.give(EntityArgument.getPlayer(c, "player"), Guidebooks.HANDBOOK); return 1; })));
+        admin.then(Commands.literal("autobounties")
+                .then(Commands.literal("on").then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(c -> autoBounties(c, "on"))))
+                .then(Commands.literal("off").then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(c -> autoBounties(c, "off"))))
+                .then(Commands.literal("post").then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(c -> autoBounties(c, "post"))))
+                .then(Commands.literal("status").then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(c -> autoBounties(c, "status")))));
         admin.then(Commands.literal("reload").executes(c -> {
             GuildConfig.load();
             c.getSource().sendSuccess(() -> Component.literal("Kingdom Guild config reloaded."), true);
@@ -661,6 +666,40 @@ public final class GuildCommands {
     }
 
     // ---------- admin ----------
+
+    private static int autoBounties(com.mojang.brigadier.context.CommandContext<CommandSourceStack> c, String what) {
+        var server = c.getSource().getServer();
+        GuildData gd = GuildData.get(server);
+        GuildData.Guild g = gd.byName(StringArgumentType.getString(c, "guild"));
+        if (g == null) { c.getSource().sendFailure(Component.literal("No guild called " + StringArgumentType.getString(c, "guild") + ".")); return 0; }
+        var data = com.queenbee.kingdomguild.bounty.BountyData.get(server);
+        switch (what) {
+            case "on" -> {
+                g.autoBounties = true; gd.setDirty();
+                com.queenbee.kingdomguild.bounty.AutoBounties.plan(data, g);
+                c.getSource().sendSuccess(() -> Component.literal(g.name + " now posts " + GuildConfig.bounties.autoPerDay + " of its own bounties a day, at random times. The rest of today's are planned from now."), true);
+            }
+            case "off" -> {
+                g.autoBounties = false; gd.setDirty();
+                data.autoTimes.remove(g.id); data.setDirty();
+                c.getSource().sendSuccess(() -> Component.literal(g.name + " no longer posts its own bounties. Ones already up stay until they expire."), true);
+            }
+            case "post" -> {
+                String err = com.queenbee.kingdomguild.bounty.AutoBounties.post(server, g);
+                if (err != null) { c.getSource().sendFailure(Component.literal(err)); return 0; }
+                c.getSource().sendSuccess(() -> Component.literal("Posted a guild bounty on " + g.name + "'s board."), true);
+            }
+            default -> {
+                var times = data.autoTimes.getOrDefault(g.id, java.util.List.of());
+                java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("HH:mm");
+                StringBuilder sb = new StringBuilder();
+                for (long t : times) sb.append(sb.length() == 0 ? "" : ", ").append(f.format(new java.util.Date(t)));
+                c.getSource().sendSuccess(() -> Component.literal(g.name + ": guild bounties " + (g.autoBounties ? "ON" : "OFF")
+                        + (g.autoBounties ? ". Still to come today: " + (times.isEmpty() ? "none" : sb) : "")), false);
+            }
+        }
+        return 1;
+    }
 
     private static int exp(CommandContext<CommandSourceStack> c, boolean set) throws CommandSyntaxException {
         ServerPlayer p = EntityArgument.getPlayer(c, "player");
