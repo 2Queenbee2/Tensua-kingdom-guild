@@ -32,7 +32,7 @@ public final class Leadership {
 
     /** Guild EXP a member brought in (bounties they handed in, trials they won). */
     public static void credit(GuildData.Guild g, UUID who, long amount) {
-        if (g != null && who != null && amount > 0) g.contrib.merge(who, amount, Long::sum);
+        if (g != null && who != null && amount > 0 && g.members.contains(who)) g.contrib.merge(who, amount, Long::sum);   // visitors don't count toward vice picks
     }
 
     private static void tell(MinecraftServer server, GuildData.Guild g, Component msg) {
