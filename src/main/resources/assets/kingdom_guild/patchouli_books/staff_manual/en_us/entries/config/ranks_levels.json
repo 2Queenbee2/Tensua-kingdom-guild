@@ -2,7 +2,7 @@
   "name": "ranks.json & guild_levels.json",
   "icon": "minecraft:paper",
   "category": "kingdom_guild:config",
-  "sortnum": 1,
+  "sortnum": 2,
   "read_by_default": true,
   "pages": [
     {

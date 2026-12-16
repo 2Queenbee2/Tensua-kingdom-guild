@@ -2,7 +2,7 @@
   "name": "jobs.json",
   "icon": "minecraft:paper",
   "category": "kingdom_guild:config",
-  "sortnum": 5,
+  "sortnum": 6,
   "read_by_default": true,
   "pages": [
     {

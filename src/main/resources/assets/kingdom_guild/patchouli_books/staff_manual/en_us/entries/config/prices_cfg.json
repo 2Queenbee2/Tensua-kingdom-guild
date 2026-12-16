@@ -2,7 +2,7 @@
   "name": "item_prices.json",
   "icon": "minecraft:paper",
   "category": "kingdom_guild:config",
-  "sortnum": 3,
+  "sortnum": 4,
   "read_by_default": true,
   "pages": [
     {

@@ -30,6 +30,12 @@ public final class GuildConfig {
     }
 
     public static class General {
+        public String _partyBoss = "partyBossShare: when someone in a registered guild party kills a boss, other party members within partyBossRange blocks (0 = anywhere online) also get the kill for FTB Quests kill tasks. "
+                + "A boss is any mob in the c:bosses tag, listed in partyBossMobs, or with at least partyBossMinHealth max health (0 = off).";
+        public boolean partyBossShare = true;
+        public double partyBossRange = 96;
+        public double partyBossMinHealth = 150;
+        public java.util.List<String> partyBossMobs = new java.util.ArrayList<>();
         public String _readme = "Guild settings. Run /guildadmin reload after editing.";
         public Fee registrationFee = new Fee("tensura:silver_coin", 0);   // one-time guild license (first guild only)
         public Fee joinFee = new Fee("tensura:bronze_coin", 10);         // paid each time a player joins a guild

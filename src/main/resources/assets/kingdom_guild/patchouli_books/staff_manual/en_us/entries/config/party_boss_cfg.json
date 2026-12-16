@@ -1,0 +1,17 @@
+{
+  "name": "Party Boss Kills",
+  "icon": "minecraft:wither_skeleton_skull",
+  "category": "kingdom_guild:config",
+  "sortnum": 0,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "general.json: $(l)partyBossShare$() (true), $(l)partyBossRange$() (96 blocks, 0 = anywhere), $(l)partyBossMinHealth$() (150, 0 = off), $(l)partyBossMobs$() (extra boss ids)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Needs FTB Quests. Each other party member's FTB team gets the kill once for its kill tasks; the killer's team is counted by FTB Quests itself."
+    }
+  ]
+}

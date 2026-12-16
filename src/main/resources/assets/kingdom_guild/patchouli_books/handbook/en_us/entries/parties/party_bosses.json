@@ -1,0 +1,17 @@
+{
+  "name": "Party Boss Kills",
+  "icon": "minecraft:wither_skeleton_skull",
+  "category": "kingdom_guild:parties",
+  "sortnum": 2,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "When anyone in a $(l)registered$() party kills a boss, every party member within 96 blocks gets the kill counted for their FTB Quests kill tasks too."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Bosses: mobs tagged as bosses, ones staff list, or anything with 150+ max health.$(li)Party members must be online and nearby.$(li)Members on the same FTB team only count once, like normal.$(br2)You'll see \"Party boss kill\" on screen when it counts."
+    }
+  ]
+}

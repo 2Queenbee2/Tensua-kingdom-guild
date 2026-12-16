@@ -37,6 +37,7 @@ public class KingdomGuild {
                     com.queenbee.kingdomguild.bounty.BountyChest.open(c.getSource().getPlayerOrException());
                     return 1;
                 }))));
+        NeoForge.EVENT_BUS.register(PartyBossShare.class);
         NeoForge.EVENT_BUS.register(GuildEvents.class);
         NeoForge.EVENT_BUS.register(com.queenbee.kingdomguild.trial.CombatRecorder.class);
         NeoForge.EVENT_BUS.register(com.queenbee.kingdomguild.trial.TrialRules.class);

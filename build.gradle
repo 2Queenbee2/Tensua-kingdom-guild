@@ -16,6 +16,18 @@ neoForge {
     }
 }
 
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.ftb.dev/releases' }
+    maven { url = 'https://maven.architectury.dev' }
+}
+
+dependencies {
+    // FTB Quests: optional, only for sharing party boss kills
+    compileOnly('dev.ftb.mods:ftb-quests-neoforge:2101.1.41') { transitive = false }
+    compileOnly('dev.ftb.mods:ftb-teams-neoforge:2101.1.12') { transitive = false }
+    compileOnly('dev.ftb.mods:ftb-library-neoforge:2101.1.41') { transitive = false }
+    compileOnly('dev.architectury:architectury-neoforge:13.0.12') { transitive = false }
+}
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

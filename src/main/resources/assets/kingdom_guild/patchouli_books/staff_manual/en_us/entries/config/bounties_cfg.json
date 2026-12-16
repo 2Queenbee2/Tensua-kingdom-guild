@@ -2,7 +2,7 @@
   "name": "bounties.json",
   "icon": "minecraft:paper",
   "category": "kingdom_guild:config",
-  "sortnum": 2,
+  "sortnum": 3,
   "read_by_default": true,
   "pages": [
     {
