@@ -32,6 +32,7 @@ public class KingdomGuild {
         NeoForge.EVENT_BUS.addListener(PartyCommands::register);
         NeoForge.EVENT_BUS.addListener(BoardCommands::register);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent e) -> com.queenbee.kingdomguild.bounty.EscortService.register(e.getDispatcher()));
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent e) -> { if (net.neoforged.fml.ModList.get().isLoaded("tensura_kingdoms")) KingdomKick.register(e.getDispatcher()); });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent e) -> e.getDispatcher().register(
                 net.minecraft.commands.Commands.literal("bounty").then(net.minecraft.commands.Commands.literal("chest").executes(c -> {
                     com.queenbee.kingdomguild.bounty.BountyChest.open(c.getSource().getPlayerOrException());

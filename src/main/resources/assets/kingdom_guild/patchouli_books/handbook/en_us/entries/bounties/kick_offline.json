@@ -1,0 +1,17 @@
+{
+  "name": "Removing Inactive Members",
+  "icon": "minecraft:iron_door",
+  "category": "kingdom_guild:bounties",
+  "sortnum": 6,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Tensura Kingdoms can only kick members who are online. To remove someone who's been gone a long time:$(br2)$(cmd)/kingdom kickoffline <name>$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)They must be offline (use the normal kick if they're on).$(li)Your rank must be allowed to kick, and you can only kick ranks below yours.$(li)The King can't be kicked."
+    }
+  ]
+}

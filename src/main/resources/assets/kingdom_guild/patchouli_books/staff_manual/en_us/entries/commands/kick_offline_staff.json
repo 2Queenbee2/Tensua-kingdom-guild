@@ -1,0 +1,17 @@
+{
+  "name": "Kicking Offline Members",
+  "icon": "minecraft:iron_door",
+  "category": "kingdom_guild:commands",
+  "sortnum": 5,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(cmd)/kingdom kickoffline <name>$() removes an offline member of the kingdom you're in, using Tensura Kingdoms' own kick (FTB team and data update normally)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Ops can kick anyone but the King. Players need a rank that can kick and can only kick lower ranks."
+    }
+  ]
+}

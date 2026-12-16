@@ -2,7 +2,7 @@
   "name": "Guild Bounties",
   "icon": "minecraft:bell",
   "category": "kingdom_guild:commands",
-  "sortnum": 5,
+  "sortnum": 6,
   "read_by_default": true,
   "pages": [
     {
