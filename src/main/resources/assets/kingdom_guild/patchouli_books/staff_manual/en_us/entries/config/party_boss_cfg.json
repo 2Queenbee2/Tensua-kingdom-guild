@@ -11,7 +11,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Needs FTB Quests. Each other party member's FTB team gets the kill once for its kill tasks; the killer's team is counted by FTB Quests itself."
+      "text": "Each nearby party member gets the boss added to their own kill statistics, which the SlimeThroneExtras prestige boss count reads. With FTB Quests, each other member's FTB team also gets the kill once for its kill tasks (the killer's team is counted by FTB Quests itself)."
     }
   ]
 }
