@@ -12,6 +12,10 @@
     {
       "type": "patchouli:text",
       "text": "$(li)They must be offline (use the normal kick if they're on).$(li)Your rank must be allowed to kick, and you can only kick ranks below yours.$(li)The King can't be kicked."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Any kick, normal or offline, also takes them out of the kingdom's FTB team, and a kicked player's kingdom screen updates straight away."
     }
   ]
 }

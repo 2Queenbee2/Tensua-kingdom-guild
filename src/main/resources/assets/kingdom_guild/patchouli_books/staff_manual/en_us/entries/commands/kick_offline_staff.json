@@ -12,6 +12,10 @@
     {
       "type": "patchouli:text",
       "text": "Ops can kick anyone but the King. Players need a rank that can kick and can only kick lower ranks."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Kick fix: Tensura Kingdoms' own kick never refreshed the kicked player's screen and could leave them in the FTB team. After every /kingdom kick (the Kick button too) Kingdom Guild removes them from the FTB team and refreshes their screen."
     }
   ]
 }

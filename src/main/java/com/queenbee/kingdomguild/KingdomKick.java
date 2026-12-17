@@ -55,10 +55,13 @@ public final class KingdomKick {
                 if (!canKick(me)) { src.sendFailure(Component.literal("Your rank can't kick members.")); return 0; }
                 if (level(them) >= level(me)) { src.sendFailure(Component.literal("You can only kick members ranked below you.")); return 0; }
             }
+            String kname = KingdomKickFix.kingdomName(kid);
+            Object team = KingdomKickFix.kingdomTeam(kid);
             boolean done = (boolean) mgrC.getMethod("kickPlayer", UUID.class, UUID.class, ServerPlayer.class).invoke(mgr, kid, tid, p);
             if (!done) { src.sendFailure(Component.literal("Couldn't kick " + tname + " (the King can't be kicked).")); return 0; }
             Object sd = Class.forName("com.kingdoms.data.KingdomSavedData").getMethod("get", net.minecraft.server.MinecraftServer.class).invoke(null, p.server);
             sd.getClass().getMethod("markDirtyAndSave").invoke(sd);
+            KingdomKickFix.finish(p.server, tid, tname, kname, team);
             src.sendSuccess(() -> Component.literal("Removed " + tname + " from the kingdom.").withStyle(ChatFormatting.GREEN), true);
             return 1;
         } catch (Throwable t) {
