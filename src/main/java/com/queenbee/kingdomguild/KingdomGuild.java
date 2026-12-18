@@ -40,6 +40,7 @@ public class KingdomGuild {
                 }))));
         NeoForge.EVENT_BUS.register(PartyBossShare.class);
         NeoForge.EVENT_BUS.register(KingdomKickFix.class);
+        NeoForge.EVENT_BUS.register(KingdomRepair.class);
         NeoForge.EVENT_BUS.register(GuildEvents.class);
         NeoForge.EVENT_BUS.register(com.queenbee.kingdomguild.trial.CombatRecorder.class);
         NeoForge.EVENT_BUS.register(com.queenbee.kingdomguild.trial.TrialRules.class);

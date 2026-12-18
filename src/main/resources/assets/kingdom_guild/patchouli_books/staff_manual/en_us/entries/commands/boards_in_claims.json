@@ -2,7 +2,7 @@
   "name": "Boards & Receptionists in Claims",
   "icon": "minecraft:item_frame",
   "category": "kingdom_guild:commands",
-  "sortnum": 8,
+  "sortnum": 9,
   "read_by_default": true,
   "pages": [
     {

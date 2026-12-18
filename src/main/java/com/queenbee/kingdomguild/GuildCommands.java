@@ -88,6 +88,11 @@ public final class GuildCommands {
         LiteralArgumentBuilder<CommandSourceStack> admin = Commands.literal("guildadmin").requires(perm(GuildPermissions.ADMIN));
         admin.then(Commands.literal("guide").executes(c -> { Guidebooks.give(c.getSource().getPlayerOrException(), Guidebooks.STAFF); return 1; })
                 .then(Commands.argument("player", EntityArgument.player()).executes(c -> { Guidebooks.give(EntityArgument.getPlayer(c, "player"), Guidebooks.HANDBOOK); return 1; })));
+        admin.then(Commands.literal("kingdomrepair").executes(c -> {
+            int n = KingdomRepair.run(c.getSource().getServer());
+            c.getSource().sendSuccess(() -> Component.literal(n < 0 ? "Tensura Kingdoms isn't loaded or couldn't be read (see log)." : "Kingdom repair: removed " + n + " broken entries."), true);
+            return Math.max(n, 0);
+        }));
         admin.then(Commands.literal("autobounties")
                 .then(Commands.literal("on").then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(c -> autoBounties(c, "on"))))
                 .then(Commands.literal("off").then(Commands.argument("guild", StringArgumentType.greedyString()).suggests(ALL_GUILDS).executes(c -> autoBounties(c, "off"))))

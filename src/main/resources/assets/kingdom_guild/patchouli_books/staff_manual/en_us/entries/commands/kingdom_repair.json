@@ -1,0 +1,17 @@
+{
+  "name": "Kingdom Data Repair",
+  "icon": "minecraft:anvil",
+  "category": "kingdom_guild:commands",
+  "sortnum": 5,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Tensura Kingdoms keeps old wars and alliances after a kingdom disbands. Opening the War or Alliance screen then disconnects players (\"Failed to encode custom_payload\")."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Kingdom Guild removes wars, alliances, requests and member links that point at kingdoms that no longer exist - at server start and every minute.$(br2)$(cmd)/guildadmin kingdomrepair$() runs it right now and says how many entries it removed."
+    }
+  ]
+}
